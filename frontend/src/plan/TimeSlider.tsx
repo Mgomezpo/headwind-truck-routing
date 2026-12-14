@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import type { Plan } from '../api/types'
 import { clock } from '../lib/format'
 import type { HeatLayer } from '../map/TripMap'
-import { frameTime } from '../lib/trip'
 import { Icon } from '../ui/Icon'
 
 const LAYERS: { id: HeatLayer; label: string }[] = [
@@ -48,7 +47,8 @@ export function TimeSlider({ plan, frame, onFrame, playing, onPlaying, layer, on
     return () => window.clearInterval(id)
   }, [playing, last, onFrame, onPlaying])
 
-  const t = frameTime(plan, frame)
+  // Label hours from the driver's own departure, not from the forecast's top of the hour.
+  const t = new Date(new Date(plan.request.departure).getTime() + frame * 3_600_000)
   return (
     <div className="scrubber">
       <div className="scrubber-row">

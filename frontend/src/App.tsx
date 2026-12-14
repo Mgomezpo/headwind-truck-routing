@@ -116,6 +116,7 @@ export default function App() {
         themePref={themePref}
         onThemePref={setThemePref}
         onExit={() => setDrive(null)}
+        onSource={setDrive}
         onReplan={(next) => {
           setDrive(null)
           void submit(next)

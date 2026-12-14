@@ -4,7 +4,7 @@ recommendation -> heatmap. Pure orchestration; the rules live in their modules."
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import corridor
 from .geo import Coord, haversine_mi, point_at_mile, resample
@@ -119,14 +119,23 @@ def plan_trip(req: TripRequest) -> dict:
     }
 
 
-def _demo_storm(weather: OpenMeteo, routes: list[Route], clocks: list[Clock], departure: datetime) -> DemoStorm:
+def _demo_storm(
+    weather: OpenMeteo, routes: list[Route], clocks: list[Clock], departure: datetime, now: datetime | None = None
+) -> DemoStorm:
     """Storm centred between the routes' 55 % points, wide enough to cross all
-    of them, peaking when the fastest route would arrive there."""
+    of them, peaking when a truck leaving this hour would get there.
+
+    The peak is pinned to the clock, not to the departure: replanning for a
+    later start must find the storm gone, or "wait 5 h" would repeat forever.
+    """
     mids = [point_at_mile(r.coords, r.cum_miles, r.distance_mi * 0.55) for r in routes]
     center = (sum(p[0] for p in mids) / len(mids), sum(p[1] for p in mids) / len(mids))
     radius = max(120.0, max(haversine_mi(center, p) for p in mids) + 90)
     main = routes[0]
-    peak = departure + timedelta(hours=clocks[0].elapsed_h(main.drive_h_at(main.distance_mi * 0.55)))
+    anchor = (now or datetime.now(timezone.utc)).replace(minute=0, second=0, microsecond=0)
+    if departure < anchor:
+        anchor = departure
+    peak = anchor + timedelta(hours=clocks[0].elapsed_h(main.drive_h_at(main.distance_mi * 0.55)))
     return DemoStorm(weather, center, peak, radius)
 
 

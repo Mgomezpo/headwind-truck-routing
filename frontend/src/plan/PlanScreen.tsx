@@ -27,6 +27,11 @@ interface Props {
   onToggleTheme: () => void
 }
 
+/** Phones and tablets follow the GPS; a computer plays the trip instead. */
+export function hasGps(): boolean {
+  return 'geolocation' in navigator && window.matchMedia('(pointer: coarse)').matches
+}
+
 export function PlanScreen(p: Props) {
   const { plan } = p
   const [open, setOpen] = useState(true)
@@ -65,6 +70,11 @@ export function PlanScreen(p: Props) {
       <aside className="sheet" id="trip-sheet" aria-label="Trip" inert={!open}>
         <header className="brand">
           <h1>Headwind</h1>
+          {plan && (
+            <button type="button" className="icon-btn" onClick={p.onShare} aria-label="Copy a link to this trip" title="Copy a link to this trip">
+              <Icon name="share" size={20} />
+            </button>
+          )}
           <button type="button" className="icon-btn" onClick={p.onToggleTheme} aria-label={`Switch to ${p.theme === 'day' ? 'night' : 'day'} colors`}>
             <Icon name={p.theme === 'day' ? 'moon' : 'sun'} size={20} />
           </button>
@@ -87,7 +97,11 @@ export function PlanScreen(p: Props) {
               </b>
               <span>
                 {clock(plan.request.departure)} · {lb(plan.request.load_lb)}
-                {storm && <em className="chip">Simulated storm</em>}
+                {storm && (
+                  <em className="chip" title="The weather on this trip is made up to show how Headwind handles a storm.">
+                    Demo storm
+                  </em>
+                )}
               </span>
             </span>
             <span className="trip-edit">Edit</span>
@@ -120,17 +134,9 @@ export function PlanScreen(p: Props) {
             </section>
 
             <div className="sheet-actions">
-              <button type="button" className={advice ? 'btn-secondary' : 'btn-primary'} onClick={() => p.onDrive('simulated')}>
-                <Icon name="truck" size={22} /> Simulate this drive
+              <button type="button" className="btn-primary" onClick={() => p.onDrive(hasGps() ? 'gps' : 'simulated')}>
+                <Icon name="truck" size={22} /> Drive Route {routeLetter(plan.routes[p.selected])} now
               </button>
-              <div className="sheet-actions-row">
-                <button type="button" className="btn-secondary" onClick={() => p.onDrive('gps')}>
-                  <Icon name="locate" size={20} /> Drive with GPS
-                </button>
-                <button type="button" className="btn-secondary" onClick={p.onShare}>
-                  <Icon name="share" size={20} /> Share
-                </button>
-              </div>
             </div>
           </>
         )}

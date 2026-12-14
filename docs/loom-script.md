@@ -20,16 +20,16 @@ Para Miguel: se graba en inglés porque lo evalúa el equipo de Spotter. Habla c
 
 ## 3. The storm (2:00-3:45)
 
-**Screen:** *Same trip, simulated storm*.
+**Screen:** the same trip link with `&scenario=demo-storm` added (keep it open in a second tab).
 
-- "Real weather is calm today, so I added a simulated storm, clearly labelled, to show the hard case."
+- "Real weather is calm today, so I made a demo link with a made-up storm, tagged "Demo storm", to show the hard case."
 - Verdict: "Now it says *wait 4 hours, then roll*. Because every checkpoint has the forecast hour by hour, the API also tries leaving later, and here waiting avoids all Severe and No Travel weather."
 - Press play on the slider: "This is the 48-hour heatmap along the corridor. Each frame is a small image, so scrubbing is only a texture swap on the GPU and stays smooth. The lettered markers show where a truck on each route would be at that hour."
 - Click a red checkpoint: wind, gusts, the load rule. "At 42,000 pounds, 40 mph of wind becomes Severe."
 
 ## 4. Drive mode (3:45-6:00)
 
-**Screen:** *Simulate this drive*, set 240×.
+**Screen:** pick a route, press *Drive Route B now*. On a computer it plays the trip; set 240×.
 
 - "This is the screen for the dash. Big type, no typing, three things: what the weather is here, what's coming, and what to do."
 - When the alert drops: "New alerts chime and are read aloud, once each. One tap mutes them. The screen stays awake."

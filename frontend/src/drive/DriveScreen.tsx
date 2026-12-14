@@ -19,9 +19,10 @@ interface Props {
   onThemePref: (t: 'auto' | Theme) => void
   onExit: () => void
   onReplan: (input: PlanInput) => void
+  onSource: (s: Source) => void
 }
 
-export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, onExit, onReplan }: Props) {
+export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, onExit, onReplan, onSource }: Props) {
   const route = plan.routes[routeIndex]
   const d = useDrive({ plan, route, source })
   const hour = d.now.getHours()
@@ -37,6 +38,11 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
   const hosLeft = Math.max(0, 11 - d.hours.today)
   const breakIn = Math.max(0, 8 - d.hours.sinceBreak)
   const storm = plan.scenario === 'demo-storm'
+
+  // No location (blocked, or no GPS at all): play the trip rather than sit at mile 0.
+  useEffect(() => {
+    if (source === 'gps' && d.gpsError) onSource('simulated')
+  }, [source, d.gpsError, onSource])
 
   // What the co-driver may say about the trip, kept current as the truck moves.
   useEffect(() => {
@@ -82,8 +88,8 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
         <time className="drive-clock" dateTime={d.now.toISOString()}>
           {clock(d.now, false)}
           {(source === 'simulated' || storm) && (
-            <small title={storm ? 'Simulated drive through a simulated storm, not real weather' : 'Simulated drive'}>
-              {storm ? 'Sim storm' : 'Sim'}
+            <small title={storm ? 'Demo storm: the weather on this trip is made up for the demo' : 'Preview: Headwind is playing the trip'}>
+              {storm ? 'Demo storm' : 'Preview'}
             </small>
           )}
         </time>
@@ -166,6 +172,16 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
           )}
 
           <div className="drive-actions">
+            <div className="drive-mode">
+              <p>
+                {source === 'simulated'
+                  ? 'No GPS here, so Headwind plays the trip for you, fast.'
+                  : 'Following your GPS.'}
+              </p>
+              <button type="button" className="link" onClick={() => onSource(source === 'simulated' ? 'gps' : 'simulated')}>
+                {source === 'simulated' ? 'Use my GPS instead' : 'Play the trip instead'}
+              </button>
+            </div>
             {source === 'simulated' && (
               <div className="sim-controls" role="group" aria-label="Simulation">
                 <button
@@ -303,7 +319,7 @@ function DoPlate({
     <section className={`plate is-${a.kind}`}>
       <h2>{title}</h2>
       <HazardLine status={status} />
-      {detail(a.text, title) && <p>{detail(a.text, title)}</p>}
+      {a.kind !== 'continue' && detail(a.text, title) && <p>{detail(a.text, title)}</p>}
       {canRest && a.wait_h && (a.kind === 'rest' || (a.kind === 'stop' && a.stop && a.stop.mile - mile <= 3)) ? (
         <button type="button" className="btn-plate" onClick={() => onRest(a.wait_h!)}>
           <Icon name="bed" size={20} /> I'm parked · wait {duration(a.wait_h)}

@@ -142,3 +142,16 @@ def test_hour_index_uses_the_hour_that_contains_the_arrival():
     assert hour_index(T0, T0) == 0
     assert hour_index(T0, T0 + timedelta(minutes=20)) == 1
     assert hour_index(T0, T0 + timedelta(hours=1)) == 1
+
+
+def test_demo_storm_stays_put_when_you_leave_later():
+    """Replanning for the advised later start must not drag the storm along."""
+    from routing.planner import _demo_storm
+
+    route = straight_route(300, 60)
+    clocks = [Clock(plan_rests(route.drive_h))]
+    now = T0
+    base = type("Base", (), {"start": now, "hours": 49})()
+    leave_now = _demo_storm(base, [route], clocks, now, now=now)
+    leave_later = _demo_storm(base, [route], clocks, now + timedelta(hours=5), now=now)
+    assert leave_now.peak_at == leave_later.peak_at

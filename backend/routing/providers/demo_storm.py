@@ -29,6 +29,7 @@ class DemoStorm:
         self.hours = base.hours
         self.center = center
         self.radius_mi = radius_mi
+        self.peak_at = peak_at
         self.peak_index = hour_index(base.start, peak_at)
 
     def fetch(self, points):

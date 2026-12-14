@@ -159,12 +159,6 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
               <span>h</span>
             </span>
           </label>
-          <label className="check">
-            <input type="checkbox" checked={storm} onChange={(e) => setStorm(e.target.checked)} />
-            <span>
-              <b>Simulated storm.</b> Puts a fake winter storm on the corridor to show how Headwind reacts.
-            </span>
-          </label>
         </div>
       )}
 
@@ -181,9 +175,6 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
         <span>Try:</span>
         <button type="button" className="link" disabled={busy} onClick={() => example('live')}>
           Denver → Salt Lake City
-        </button>
-        <button type="button" className="link" disabled={busy} onClick={() => example('demo-storm')}>
-          Same trip, simulated storm
         </button>
       </div>
     </form>

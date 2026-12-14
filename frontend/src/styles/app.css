@@ -143,8 +143,9 @@ fieldset.seg label { border: var(--border) solid var(--rule); margin-right: -1.5
   padding-bottom: var(--space-3);
   border-bottom: var(--border-strong) solid var(--rule);
 }
-.brand h1 { font: 800 34px/1 var(--font-display); letter-spacing: 0.01em; text-transform: uppercase; }
-.brand .icon-btn { margin-left: auto; }
+.brand h1 { font: 800 34px/1 var(--font-display); letter-spacing: 0.01em; text-transform: uppercase; margin-right: auto; }
+.drive-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 15px; color: var(--ink-2); }
+.drive-mode p { flex: 1 1 220px; text-wrap: pretty; }
 .brand-tag { font: 700 11px/1.2 var(--font-ticket); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); align-self: end; padding-bottom: 3px; }
 
 /* ---------- form: fill-in lines ---------- */
