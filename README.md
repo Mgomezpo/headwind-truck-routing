@@ -170,4 +170,17 @@ Routing: [OSRM](https://project-osrm.org/) or [TomTom Routing API](https://devel
 
 ## Deploy
 
-One Vercel project serves the built frontend and the Django API as a Python function (`api/index.py`, routed by `vercel.json`). Same origin, so no CORS setup. Set `DJANGO_SECRET_KEY`, and optionally `TOMTOM_API_KEY` and `OPENAI_API_KEY`, in the Vercel project settings. No key is stored in the repo.
+**Hosted on Render** as one Docker web service (`Dockerfile`, `render.yaml`). The image builds the React app, then Gunicorn runs Django, which serves both the API under `/api/` and the built page (via WhiteNoise, with every other path falling back to `index.html`). Same origin, so no CORS setup.
+
+To deploy your own copy: in Render choose **New → Blueprint**, pick this repository, and apply. `DJANGO_SECRET_KEY` is generated for you. `TOMTOM_API_KEY` and `OPENAI_API_KEY` are optional and go in the service's Environment tab. No key is stored in the repo.
+
+The free Render plan sleeps after 15 minutes without visits, so the first load after a pause takes up to a minute.
+
+The same image runs on any Docker host:
+
+```bash
+docker build -t headwind .
+docker run -p 10000:10000 headwind   # then open http://localhost:10000
+```
+
+`vercel.json` and `api/index.py` are kept as an alternative: a Vercel project serving the page and the API as a Python function.

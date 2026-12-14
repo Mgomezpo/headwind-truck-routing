@@ -4,3 +4,8 @@ backend/routing/tests
 frontend/node_modules
 .impeccable
 *.log
+.env
+.env.*
+!.env.example
+notes/
+.git

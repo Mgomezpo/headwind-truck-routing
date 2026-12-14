@@ -21,8 +21,9 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-not-secret")
-# Debug is on for local runs and off on Vercel unless asked for.
-DEBUG = os.environ.get("DJANGO_DEBUG", "0" if os.environ.get("VERCEL") else "1") == "1"
+# Debug is on for local runs and off on a host (Render, Vercel) unless asked for.
+_ON_HOST = bool(os.environ.get("RENDER") or os.environ.get("VERCEL"))
+DEBUG = os.environ.get("DJANGO_DEBUG", "0" if _ON_HOST else "1") == "1"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
 
 INSTALLED_APPS = [
@@ -35,6 +36,21 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
+
+# One-server deploys (Render, Docker): Django also serves the built React app.
+# WhiteNoise serves frontend/dist at the site root; config.urls sends any
+# other non-API path to index.html. Locally, Vite serves the page instead.
+FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", BASE_DIR.parent / "frontend" / "dist"))
+STATIC_URL = "/static/"
+if (FRONTEND_DIST / "index.html").exists():
+    MIDDLEWARE.insert(0, "whitenoise.middleware.WhiteNoiseMiddleware")
+    WHITENOISE_ROOT = FRONTEND_DIST
+    WHITENOISE_INDEX_FILE = True
+    # Vite fingerprints everything in assets/, so those can be cached for good;
+    # index.html and sw.js must always be fresh.
+    WHITENOISE_MAX_AGE = 0
+    WHITENOISE_IMMUTABLE_FILE_TEST = lambda path, url: url.startswith("/assets/")  # noqa: E731
+    WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

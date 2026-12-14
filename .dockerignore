@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+notes/
+.impeccable/
+docs/
+**/__pycache__
+**/.pytest_cache
+backend/.venv
+backend/routing/tests
+frontend/node_modules
+frontend/dist
+*.log
