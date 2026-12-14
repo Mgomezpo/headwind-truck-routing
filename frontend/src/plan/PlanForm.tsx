@@ -6,6 +6,11 @@ import { Icon } from '../ui/Icon'
 
 const DENVER: Place = { label: 'Denver, CO', lon: -104.9903, lat: 39.7392 }
 const SLC: Place = { label: 'Salt Lake City, UT', lon: -111.891, lat: 40.7608 }
+/** Place search that takes longer than this is treated as down, so the field never spins forever. */
+const SEARCH_TIMEOUT_MS = 9000
+
+/** A place, no match for what was typed, or the search service did not answer. */
+type Found = Place | null | 'error'
 
 function nextQuarterHour(): Date {
   const d = new Date()
@@ -23,7 +28,9 @@ interface Props {
 
 export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
   const [origin, setOrigin] = useState<Place | null>(initial?.origin ?? null)
+  const [originText, setOriginText] = useState(initial?.origin.label ?? '')
   const [destination, setDestination] = useState<Place | null>(initial?.destination ?? null)
+  const [destText, setDestText] = useState(initial?.destination.label ?? '')
   const [departure, setDeparture] = useState(() =>
     initial ? toLocalInput(new Date(initial.departure)) : toLocalInput(nextQuarterHour()),
   )
@@ -33,12 +40,15 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
   const [storm, setStorm] = useState(initial?.scenario === 'demo-storm')
   const [more, setMore] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [resolving, setResolving] = useState(false)
 
   // A shared link or replan replaces the form contents.
   useEffect(() => {
     if (!initial) return
     setOrigin(initial.origin)
+    setOriginText(initial.origin.label)
     setDestination(initial.destination)
+    setDestText(initial.destination.label)
     setDeparture(toLocalInput(new Date(initial.departure)))
     setLoad(String(initial.load_lb))
     setEvery(initial.interval_mi)
@@ -79,12 +89,55 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
   function example(scenario: 'live' | 'demo-storm') {
     const dep = nextQuarterHour()
     setOrigin(DENVER)
+    setOriginText(DENVER.label)
     setDestination(SLC)
+    setDestText(SLC.label)
     setDeparture(toLocalInput(dep))
     setLoad('42000')
     setStorm(scenario === 'demo-storm')
     const input = build({ origin: DENVER, destination: SLC, departure: dep.toISOString(), load_lb: 42000, scenario })
     if (input) onSubmit(input)
+  }
+
+  /** A place is already picked, or the best match for what was typed. */
+  async function resolve(text: string, place: Place | null): Promise<Found> {
+    if (place) return place
+    const q = text.trim()
+    if (q.length < 2) return null
+    try {
+      const { results } = await searchPlaces(q)
+      return results[0] ?? null
+    } catch {
+      return 'error'
+    }
+  }
+
+  async function submit() {
+    setResolving(true)
+    try {
+      const [o, d] = await Promise.all([resolve(originText, origin), resolve(destText, destination)])
+      if (o === 'error' || d === 'error') {
+        setLocalError("Place search isn't answering right now. Try again in a moment, or pick a place from the list.")
+        return
+      }
+      if (!o || !d) {
+        const typed = !o ? originText : destText
+        setLocalError(
+          typed.trim()
+            ? `No match for "${typed.trim()}". Try a city and state, like Denver, CO.`
+            : 'Pick a start and an end from the list.',
+        )
+        return
+      }
+      setOrigin(o)
+      setOriginText(o.label)
+      setDestination(d)
+      setDestText(d.label)
+      const input = build({ origin: o, destination: d })
+      if (input) onSubmit(input)
+    } finally {
+      setResolving(false)
+    }
   }
 
   const err = (k: string) => fieldErrors[k]?.[0]
@@ -94,8 +147,7 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
       className="trip-form"
       onSubmit={(e) => {
         e.preventDefault()
-        const input = build()
-        if (input) onSubmit(input)
+        void submit()
       }}
       noValidate
     >
@@ -107,15 +159,43 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
       </div>
       <div className="fill-lines">
         <div className="pair">
-          <PlaceField label="From" value={origin} onChange={setOrigin} error={err('origin')} />
-          <PlaceField label="To" value={destination} onChange={setDestination} error={err('destination') ?? err('non_field_errors')} />
+          <PlaceField
+            label="From"
+            text={originText}
+            value={origin}
+            onType={(t) => {
+              setOriginText(t)
+              setOrigin(null)
+            }}
+            onPick={(p) => {
+              setOrigin(p)
+              setOriginText(p.label)
+            }}
+            error={err('origin')}
+          />
+          <PlaceField
+            label="To"
+            text={destText}
+            value={destination}
+            onType={(t) => {
+              setDestText(t)
+              setDestination(null)
+            }}
+            onPick={(p) => {
+              setDestination(p)
+              setDestText(p.label)
+            }}
+            error={err('destination') ?? err('non_field_errors')}
+          />
           <button
             type="button"
             className="swap"
             aria-label="Swap start and end"
             onClick={() => {
               setOrigin(destination)
+              setOriginText(destText)
               setDestination(origin)
+              setDestText(originText)
             }}
           >
             <Icon name="swap" size={18} />
@@ -175,8 +255,8 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
         </p>
       )}
 
-      <button className="btn-primary" type="submit" disabled={busy}>
-        {busy ? 'Checking the weather on 3 routes…' : 'Check my routes'}
+      <button className="btn-primary" type="submit" disabled={busy || resolving}>
+        {busy ? 'Checking the weather on 3 routes…' : resolving ? 'Finding your places…' : 'Check my routes'}
       </button>
     </form>
   )
@@ -184,50 +264,60 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
 
 function PlaceField({
   label,
+  text,
   value,
-  onChange,
+  onType,
+  onPick,
   error,
 }: {
   label: string
+  text: string
   value: Place | null
-  onChange: (p: Place | null) => void
+  onType: (text: string) => void
+  onPick: (p: Place) => void
   error?: string
 }) {
   const id = useId()
-  const [text, setText] = useState(value?.label ?? '')
   const [items, setItems] = useState<Place[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [searching, setSearching] = useState(false)
+  const [failed, setFailed] = useState(false)
   const ctrl = useRef<AbortController | null>(null)
-
-  useEffect(() => setText(value?.label ?? ''), [value])
 
   useEffect(() => {
     if (!open || text.trim().length < 2 || text === value?.label) {
       setItems([])
+      setFailed(false)
       return
     }
     const t = window.setTimeout(async () => {
       ctrl.current?.abort()
-      ctrl.current = new AbortController()
+      const mine = new AbortController()
+      ctrl.current = mine
+      const giveUp = window.setTimeout(() => mine.abort(), SEARCH_TIMEOUT_MS)
       setSearching(true)
       try {
-        const { results } = await searchPlaces(text.trim(), ctrl.current.signal)
+        const { results } = await searchPlaces(text.trim(), mine.signal)
         setItems(results)
         setActive(0)
+        setFailed(false)
       } catch {
-        setItems([])
+        // A newer search that replaced this one is not a failure.
+        if (ctrl.current === mine) {
+          setItems([])
+          setFailed(true)
+        }
       } finally {
-        setSearching(false)
+        window.clearTimeout(giveUp)
+        if (ctrl.current === mine) setSearching(false)
       }
     }, 220)
     return () => window.clearTimeout(t)
   }, [text, open, value])
 
   function pick(p: Place) {
-    onChange(p)
-    setText(p.label)
+    onPick(p)
     setOpen(false)
     setItems([])
   }
@@ -251,9 +341,8 @@ function PlaceField({
         placeholder="City, state"
         value={text}
         onChange={(e) => {
-          setText(e.target.value)
+          onType(e.target.value)
           setOpen(true)
-          if (value) onChange(null)
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
@@ -289,6 +378,9 @@ function PlaceField({
             </li>
           ))}
         </ul>
+      )}
+      {open && failed && !searching && (
+        <p className="fill-hint">Place search is slow right now. Keep typing, or press Check and we'll try again.</p>
       )}
       {error && <p className="fill-error">{error}</p>}
     </div>

@@ -5,9 +5,13 @@ from __future__ import annotations
 
 from django.core.cache import cache
 
-from .http import get_json
+from .http import UpstreamError, get_json
 
 URL = "https://photon.komoot.io/api/"
+# Backup for when Photon refuses or drops requests (it has done this from cloud hosts).
+# Nominatim's usage policy: identify the app and stay under one request a second;
+# results are cached for a day, so a demo stays well inside that.
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 US_BBOX = "-125.0,24.0,-66.5,49.6"  # contiguous US
 STATES = {
     "Alabama": "AL", "Arizona": "AZ", "Arkansas": "AR", "California": "CA", "Colorado": "CO",
@@ -30,6 +34,15 @@ def search(query: str, limit: int = 6) -> list[dict]:
     key = f"geo:{query.lower()}:{limit}"
     if (hit := cache.get(key)) is not None:
         return hit
+    try:
+        out = _photon(query, limit)
+    except UpstreamError:
+        out = _nominatim(query, limit)  # raises UpstreamError if both are down
+    cache.set(key, out, 24 * 3600)
+    return out
+
+
+def _photon(query: str, limit: int) -> list[dict]:
     data = get_json("Photon", URL, params={"q": query, "limit": limit * 2, "lang": "en", "bbox": US_BBOX})
     out, seen = [], set()
     for f in data.get("features", []):
@@ -44,7 +57,30 @@ def search(query: str, limit: int = 6) -> list[dict]:
         out.append({"label": label, "lon": round(lon, 6), "lat": round(lat, 6)})
         if len(out) == limit:
             break
-    cache.set(key, out, 24 * 3600)
+    return out
+
+
+def _nominatim(query: str, limit: int) -> list[dict]:
+    rows = get_json(
+        "Place search",
+        NOMINATIM_URL,
+        params={"q": query, "format": "jsonv2", "addressdetails": 1, "limit": limit * 2, "countrycodes": "us"},
+    )
+    out, seen = [], set()
+    for r in rows:
+        addr = r.get("address", {})
+        p = {
+            "name": r.get("name") or addr.get("road"),
+            "city": addr.get("city") or addr.get("town") or addr.get("village") or addr.get("hamlet"),
+            "state": addr.get("state"),
+        }
+        label = _label(p)
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        out.append({"label": label, "lon": round(float(r["lon"]), 6), "lat": round(float(r["lat"]), 6)})
+        if len(out) == limit:
+            break
     return out
 
 

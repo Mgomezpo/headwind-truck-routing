@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchHealth } from '../api/client'
 import { Icon } from '../ui/Icon'
 import { tripFacts } from './facts'
 import type { Caption, Mood } from './realtime'
@@ -11,28 +10,6 @@ const SHAPE = Array.from({ length: DOTS }, (_, i) => 0.35 + 0.65 * Math.sin((Mat
 
 /** Things a driver can say to her without typing, one tap each. */
 const SUGGESTIONS = ["What's coming up on the road?", 'Where should I stop?', 'How much farther to go?', 'Tell me something about you.']
-
-/** Asked once per page load: is the co-driver switched on on this server? */
-let availability: Promise<boolean> | null = null
-function copilotAvailable(): Promise<boolean> {
-  availability ??= fetchHealth()
-    .then((h) => h.copilot === true)
-    .catch(() => false)
-  return availability
-}
-
-/** The co-driver button only shows when the server can open a call. */
-function useCopilotAvailable(): boolean {
-  const [available, setAvailable] = useState(false)
-  useEffect(() => {
-    let alive = true
-    void copilotAvailable().then((ok) => alive && setAvailable(ok))
-    return () => {
-      alive = false
-    }
-  }, [])
-  return available
-}
 
 type View = Pick<Copilot, 'phase' | 'mood' | 'error' | 'level' | 'captions' | 'muted' | 'start' | 'stop' | 'ask' | 'toggleMute'>
 
@@ -89,7 +66,6 @@ export function CopilotDock() {
   const live = useCopilot(() => tripFacts.current)
   const preview = previewView()
   const c: View = preview ? preview.view : live
-  const available = useCopilotAvailable() || preview !== null
   const [minimized, setMinimized] = useState(preview?.min ?? false)
   const dots = useRef<HTMLSpanElement[]>([])
   const { phase, mood } = c
@@ -118,7 +94,6 @@ export function CopilotDock() {
   }, [phase, mood, c.level])
 
   if (phase === 'off') {
-    if (!available) return null
     return (
       <button
         type="button"
