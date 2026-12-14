@@ -1,5 +1,7 @@
 # Headwind · weather-aware truck routing
 
+**Live app:** https://headwind-uoag.onrender.com (free hosting: the first visit after a quiet spell takes up to a minute to wake up). **Demo storm:** [Denver → Salt Lake City with a simulated storm](https://headwind-uoag.onrender.com/?from=39.73920%2C-104.99030%2CDenver%2C+CO&to=40.76080%2C-111.89100%2CSalt+Lake+City%2C+UT&leave=2026-12-15T15%3A00%3A00.000Z&load=42000&every=25&driven=0&scenario=demo-storm).
+
 Headwind plans a truck trip around the weather. You give it a start, a destination, a departure time and the load. It builds three routes, checks the forecast at each point **at the time the truck will be there**, scores the risk with the load in mind, and tells you which route to take, whether to wait, and where to stop.
 
 It works like a maps app: the map fills the screen, the trip lives in a panel (a bottom sheet on phones, a side panel on computers), and one big button starts the drive.
