@@ -41,13 +41,49 @@ def test_returns_only_the_short_lived_secret(settings, monkeypatch):
     assert sent["body"]["session"]["audio"]["output"]["voice"] == settings.OPENAI_REALTIME_VOICE
 
 
-def test_caps_sessions_per_visitor(settings, monkeypatch):
-    settings.OPENAI_API_KEY = "sk-test-not-real"
+def _ok(monkeypatch):
     monkeypatch.setattr(copilot, "post_json", lambda *a, **k: {"value": "ek", "expires_at": 0})
+
+
+def test_caps_sessions_per_visitor_per_day(settings, monkeypatch):
+    settings.OPENAI_API_KEY = "sk-test-not-real"
+    settings.COPILOT_PER_VISITOR_DAY = 2
+    settings.COPILOT_DAILY_TOTAL = 50
+    _ok(monkeypatch)
+    client = APIClient(REMOTE_ADDR="203.0.113.7")
+    codes = [client.post("/api/copilot/session", TRIP, format="json").status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert "today" in client.post("/api/copilot/session", TRIP, format="json").json()["error"]
+
+
+def test_daily_total_caps_every_visitor(settings, monkeypatch):
+    settings.OPENAI_API_KEY = "sk-test-not-real"
+    settings.COPILOT_PER_VISITOR_DAY = 5
+    settings.COPILOT_DAILY_TOTAL = 3
+    _ok(monkeypatch)
+    codes = [APIClient(REMOTE_ADDR=f"198.51.100.{i}").post("/api/copilot/session", TRIP, format="json").status_code for i in range(4)]
+    assert codes == [200, 200, 200, 429]
+
+
+def test_spoofed_forwarded_header_does_not_buy_calls(settings, monkeypatch):
+    # Render appends the real client last; a caller can prepend anything.
+    settings.OPENAI_API_KEY = "sk-test-not-real"
+    settings.COPILOT_PER_VISITOR_DAY = 1
+    settings.COPILOT_DAILY_TOTAL = 50
+    _ok(monkeypatch)
     client = APIClient()
-    codes = [client.post("/api/copilot/session", TRIP, format="json").status_code for _ in range(copilot.SESSIONS_PER_HOUR + 1)]
-    assert codes[:-1] == [200] * copilot.SESSIONS_PER_HOUR
-    assert codes[-1] == 429
+    first = client.post("/api/copilot/session", TRIP, format="json", HTTP_X_FORWARDED_FOR="10.0.0.1, 192.0.2.9")
+    again = client.post("/api/copilot/session", TRIP, format="json", HTTP_X_FORWARDED_FOR="10.0.0.2, 192.0.2.9")
+    assert first.status_code == 200
+    assert again.status_code == 429
+
+
+def test_session_reports_the_call_length_limit(settings, monkeypatch):
+    settings.OPENAI_API_KEY = "sk-test-not-real"
+    settings.COPILOT_MAX_CALL_S = 150
+    _ok(monkeypatch)
+    res = APIClient().post("/api/copilot/session", TRIP, format="json")
+    assert res.json()["max_call_s"] == 150
 
 
 def test_instructions_skip_unknown_facts():

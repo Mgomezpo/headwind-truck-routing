@@ -95,12 +95,13 @@ def copilot_session(request):
         )
     s = CopilotSerializer(data=request.data)
     s.is_valid(raise_exception=True)
-    visitor = request.META.get("HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR", "")).split(",")[0].strip()
-    if not copilot.allow(visitor):
-        return Response(
-            {"error": "The co-driver has talked a lot this hour. Try again later."},
-            status=http.HTTP_429_TOO_MANY_REQUESTS,
-        )
+    # Render's proxy appends the real client address last. A caller can add
+    # entries before it, so the last one is the only one to trust.
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    visitor = (forwarded.split(",")[-1] if forwarded else request.META.get("REMOTE_ADDR", "")).strip()
+    reason = copilot.allow(visitor)
+    if reason:
+        return Response({"error": copilot.REASONS[reason]}, status=http.HTTP_429_TOO_MANY_REQUESTS)
     try:
         return Response(copilot.create_session(copilot.RouteContext(**s.validated_data)))
     except UpstreamError as exc:

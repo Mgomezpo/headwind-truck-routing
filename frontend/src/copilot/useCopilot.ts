@@ -8,6 +8,8 @@ import { addHerDelta, addYou, closeHer, herEvent, moodFor, type Caption, type Mo
 const CALLS_URL = 'https://api.openai.com/v1/realtime/calls'
 /** Quiet this long and she asks the driver something. */
 const CHECK_IN_MS = 12 * 60 * 1000
+/** Used only if the server does not say how long a call may run. */
+const DEFAULT_MAX_CALL_S = 180
 
 export type CopilotPhase = 'off' | 'connecting' | 'live' | 'error'
 
@@ -35,6 +37,7 @@ interface Call {
   ctx: AudioContext
   raf: number
   checkIn: number
+  limit: number
 }
 
 export function useCopilot(context: () => CopilotContext): Copilot {
@@ -58,6 +61,7 @@ export function useCopilot(context: () => CopilotContext): Copilot {
     if (!c) return
     cancelAnimationFrame(c.raf)
     window.clearInterval(c.checkIn)
+    window.clearTimeout(c.limit)
     c.dc.close()
     c.pc.close()
     c.mic.getTracks().forEach((t) => t.stop())
@@ -179,6 +183,12 @@ export function useCopilot(context: () => CopilotContext): Copilot {
         checkIn: window.setInterval(() => {
           if (Date.now() - lastTalk > CHECK_IN_MS) send('CHECK IN', 'Ask the driver one short, friendly question.')
         }, 30_000),
+        // Every call is paid by the minute: the server sets how long one may run.
+        limit: window.setTimeout(() => {
+          hangUp()
+          setPhase('error')
+          setError("Time's up for this call. Tap to talk to her again.")
+        }, (secret.max_call_s || DEFAULT_MAX_CALL_S) * 1000),
       }
       dcRef.current = dc
       call.current.raf = requestAnimationFrame(tick)

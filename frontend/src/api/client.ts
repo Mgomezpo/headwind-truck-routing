@@ -56,6 +56,8 @@ export interface CopilotSecret {
   value: string
   expires_at: number | null
   model: string
+  /** The longest one call may run, set by the server to cap spending. */
+  max_call_s?: number
 }
 
 export function fetchCopilotSecret(ctx: CopilotContext, signal?: AbortSignal): Promise<CopilotSecret> {

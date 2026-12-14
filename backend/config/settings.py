@@ -1,6 +1,7 @@
 """Django settings. No database: every request is computed from live APIs."""
 
 import os
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -67,9 +68,12 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
+# A file cache, not memory: Gunicorn runs several workers, and the co-driver's
+# spending limits must count across all of them.
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.environ.get("CACHE_DIR", os.path.join(tempfile.gettempdir(), "headwind-cache")),
         "TIMEOUT": 15 * 60,
         "OPTIONS": {"MAX_ENTRIES": 5000},
     }
@@ -82,6 +86,10 @@ TOMTOM_API_KEY = os.environ.get("TOMTOM_API_KEY", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_REALTIME_MODEL = os.environ.get("OPENAI_REALTIME_MODEL", "gpt-realtime")
 OPENAI_REALTIME_VOICE = os.environ.get("OPENAI_REALTIME_VOICE", "marin")
+# Spending limits for the public demo. Calls are counted per UTC day.
+COPILOT_DAILY_TOTAL = int(os.environ.get("COPILOT_DAILY_TOTAL", "10"))
+COPILOT_PER_VISITOR_DAY = int(os.environ.get("COPILOT_PER_VISITOR_DAY", "2"))
+COPILOT_MAX_CALL_S = int(os.environ.get("COPILOT_MAX_CALL_S", "180"))
 TRUCK_MAX_MPH = float(os.environ.get("TRUCK_MAX_MPH", "65"))
 HTTP_TIMEOUT_S = float(os.environ.get("HTTP_TIMEOUT_S", "20"))
 USER_AGENT = "weather-aware-truck-routing/1.0 (assessment demo)"

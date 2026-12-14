@@ -8,6 +8,7 @@ passes through this server.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from django.conf import settings
 from django.core.cache import cache
@@ -16,8 +17,13 @@ from .providers.http import post_json
 
 CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets"
 
-# Spending guard for a public demo: sessions per visitor per hour.
-SESSIONS_PER_HOUR = 6
+# Every session is a paid realtime call. Limits are counted per UTC day, in the
+# shared cache (a file cache, so every Gunicorn worker sees the same count).
+DAY_SECONDS = 26 * 3600
+REASONS = {
+    "total": "The co-driver is resting for today. Try again tomorrow.",
+    "visitor": "You have used today's co-driver calls. Try again tomorrow.",
+}
 
 
 @dataclass(frozen=True)
@@ -36,14 +42,23 @@ def configured() -> bool:
     return bool(settings.OPENAI_API_KEY)
 
 
-def allow(visitor: str) -> bool:
-    """Count one session for this visitor; False once the hourly cap is hit."""
-    key = f"copilot:{visitor}"
-    used = cache.get(key, 0)
-    if used >= SESSIONS_PER_HOUR:
-        return False
-    cache.set(key, used + 1, 3600)
-    return True
+def _bump(key: str) -> None:
+    cache.add(key, 0, DAY_SECONDS)
+    cache.incr(key)
+
+
+def allow(visitor: str) -> str | None:
+    """Count one session. Returns None if it may start, else the reason it may not."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    total_key = f"copilot:total:{day}"
+    visitor_key = f"copilot:visitor:{day}:{visitor}"
+    if (cache.get(total_key) or 0) >= settings.COPILOT_DAILY_TOTAL:
+        return "total"
+    if (cache.get(visitor_key) or 0) >= settings.COPILOT_PER_VISITOR_DAY:
+        return "visitor"
+    _bump(total_key)
+    _bump(visitor_key)
+    return None
 
 
 def instructions(ctx: RouteContext) -> str:
@@ -93,4 +108,9 @@ def create_session(ctx: RouteContext) -> dict:
         headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
         timeout=15,
     )
-    return {"value": data["value"], "expires_at": data.get("expires_at"), "model": settings.OPENAI_REALTIME_MODEL}
+    return {
+        "value": data["value"],
+        "expires_at": data.get("expires_at"),
+        "model": settings.OPENAI_REALTIME_MODEL,
+        "max_call_s": settings.COPILOT_MAX_CALL_S,
+    }
