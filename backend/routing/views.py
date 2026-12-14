@@ -27,7 +27,15 @@ def _upstream(exc: UpstreamError) -> Response:
 
 @api_view(["GET"])
 def health(request):
-    return Response({"ok": True, "routing": provider_name(), "truck_speed_cap_mph": settings.TRUCK_MAX_MPH})
+    return Response(
+        {
+            "ok": True,
+            "routing": provider_name(),
+            "truck_speed_cap_mph": settings.TRUCK_MAX_MPH,
+            # The page hides the co-driver button when this is false.
+            "copilot": copilot.configured(),
+        }
+    )
 
 
 @api_view(["GET"])
@@ -90,7 +98,7 @@ def drive_status(request):
 def copilot_session(request):
     if not copilot.configured():
         return Response(
-            {"error": "The voice co-driver is off on this server (no OpenAI key).", "configured": False},
+            {"error": "The voice co-driver isn't available right now.", "configured": False},
             status=http.HTTP_503_SERVICE_UNAVAILABLE,
         )
     s = CopilotSerializer(data=request.data)

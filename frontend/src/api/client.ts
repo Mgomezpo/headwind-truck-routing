@@ -32,6 +32,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+export interface Health {
+  ok: boolean
+  copilot?: boolean
+}
+
+export function fetchHealth(signal?: AbortSignal): Promise<Health> {
+  return request<Health>('health', { signal })
+}
+
 export function searchPlaces(q: string, signal?: AbortSignal): Promise<{ results: Place[] }> {
   return request(`places?q=${encodeURIComponent(q)}`, { signal })
 }

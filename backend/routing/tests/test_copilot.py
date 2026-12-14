@@ -21,6 +21,13 @@ def test_off_without_a_key(settings):
     assert res.json()["configured"] is False
 
 
+def test_health_says_whether_the_co_driver_is_on(settings):
+    settings.OPENAI_API_KEY = ""
+    assert APIClient().get("/api/health").json()["copilot"] is False
+    settings.OPENAI_API_KEY = "sk-test-not-real"
+    assert APIClient().get("/api/health").json()["copilot"] is True
+
+
 def test_returns_only_the_short_lived_secret(settings, monkeypatch):
     settings.OPENAI_API_KEY = "sk-test-not-real"
     sent = {}
