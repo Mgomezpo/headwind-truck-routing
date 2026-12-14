@@ -525,6 +525,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .plate h2 { font-size: 32px; }
   .brand-tag { display: none; }
   .scrubber-time { min-width: 86px; }
+  .drive-bar { gap: 2px; padding-left: var(--space-1); padding-right: var(--space-1); }
+  .drive-route b { font-size: 19px; white-space: nowrap; }
+  .drive-clock { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
