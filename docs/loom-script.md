@@ -29,7 +29,7 @@ Para Miguel: se graba en inglés porque lo evalúa el equipo de Spotter. Habla c
 
 ## 4. Drive mode (3:45-6:00)
 
-**Screen:** pick a route, press *Drive Route B now*. On a computer it plays the trip; set 240×.
+**Screen:** pick a route, press *Start Route B*. On a computer it plays the trip; set 240×.
 
 - "This is the screen for the dash. Big type, no typing, three things: what the weather is here, what's coming, and what to do."
 - When the alert drops: "New alerts chime and are read aloud, once each. One tap mutes them. The screen stays awake."

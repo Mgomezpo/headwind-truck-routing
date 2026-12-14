@@ -51,8 +51,8 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
   const trucks = useRef<maplibregl.Marker[]>([])
   const ends = useRef<maplibregl.Marker[]>([])
   const live = useRef<maplibregl.Marker | null>(null)
-  const latest = useRef({ plan, selected, frame, heat, theme, liveMile, onSelect })
-  latest.current = { plan, selected, frame, heat, theme, liveMile, onSelect }
+  const latest = useRef({ plan, selected, frame, heat, theme, liveMile, onSelect, padding })
+  latest.current = { plan, selected, frame, heat, theme, liveMile, onSelect, padding }
 
   const geo = useMemo(() => {
     if (!plan) return null
@@ -80,6 +80,8 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
       pitchWithRotate: false,
     })
     m.touchZoomRotate.disableRotation()
+    // Center the US in the part of the map no card covers.
+    if (latest.current.padding) m.setPadding(latest.current.padding)
     // The forecast scrubber owns the top edge and the co-driver the bottom-right
     // corner, so credits sit bottom-left and zoom sits above the co-driver.
     m.addControl(new maplibregl.AttributionControl({
@@ -87,6 +89,8 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
         customAttribution: 'Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>',
       }), 'bottom-left')
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+    // Credits start folded into the (i) button, as in maps apps.
+    m.once('load', () => box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
     m.on('style.load', () => {
       addLayers(m)
       ready.current = true
@@ -136,9 +140,9 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
     const { plan: p, selected: s, theme: t } = latest.current
     const colors = RISK_MAP_COLORS[t]
     for (let i = 0; i < 5; i++) m.setPaintProperty(`sel-${i}`, 'line-color', colors[i])
-    m.setPaintProperty('sel-4-strike', 'line-color', t === 'day' ? '#f4f1e8' : '#121416')
-    m.setPaintProperty('sel-casing', 'line-color', t === 'day' ? '#1e2124' : '#0b0c0d')
-    m.setPaintProperty('routes-other', 'line-color', t === 'day' ? '#6b6f73' : '#8a8f94')
+    m.setPaintProperty('sel-4-strike', 'line-color', t === 'day' ? '#ffffff' : '#202124')
+    m.setPaintProperty('sel-casing', 'line-color', t === 'day' ? '#ffffff' : '#0b0c0d')
+    m.setPaintProperty('routes-other', 'line-color', t === 'day' ? '#9aa0a6' : '#7a8087')
 
     if (!p || !geo) {
       for (const id of ['routes', 'spans', 'checkpoints', 'stops', 'rests']) (m.getSource(id) as GeoJSONSource).setData(empty)
@@ -273,9 +277,17 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
     if (!m || !plan) return
     const b = new maplibregl.LngLatBounds()
     plan.routes.forEach((r) => r.geometry.forEach((c) => b.extend(c as LonLat)))
-    m.fitBounds(b, { padding: padding ?? 48, duration: 700, maxZoom: 9 })
+    // The map already keeps clear of the cards (setPadding), so only a small margin here.
+    m.fitBounds(b, { padding: padding ? 24 : 48, duration: 700, maxZoom: 9 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan])
+
+  // Keep the view clear of the cards that float on the map.
+  const padKey = padding ? `${padding.top},${padding.right},${padding.bottom},${padding.left}` : ''
+  useEffect(() => {
+    if (map.current && padding) map.current.setPadding(padding)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [padKey])
 
   // Drive mode: follow the truck.
   useEffect(() => {
@@ -283,6 +295,7 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
     if (!m || !follow || !geo || liveMile === null || liveMile === undefined) return
     const at = pointAt(geo[selected].coords, geo[selected].cum, liveMile)
     m.easeTo({ center: at.point, zoom: Math.max(m.getZoom(), 8), duration: 600 })
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follow, liveMile, geo, selected])
 
   return <div ref={box} className="map-canvas" role="region" aria-label="Route map" />
@@ -296,14 +309,14 @@ function addLayers(m: MLMap) {
     source: 'routes',
     filter: ['!', ['get', 'selected']],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#6b6f73', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 9, 5], 'line-opacity': 0.75 },
+    paint: { 'line-color': '#9aa0a6', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 4, 9, 7], 'line-opacity': 0.9 },
   })
   m.addLayer({
     id: 'sel-casing',
     type: 'line',
     source: 'spans',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#1e2124', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 8, 9, 14] },
+    paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 9, 9, 14] },
   })
   const width: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 4, 5, 9, 9]
   m.addLayer({ id: 'sel-0', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 0], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#9b9688', 'line-width': width } })
@@ -311,29 +324,29 @@ function addLayers(m: MLMap) {
   m.addLayer({ id: 'sel-2', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 2], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#e07a1f', 'line-width': width, 'line-dasharray': [1.4, 0.6] } })
   m.addLayer({ id: 'sel-3', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 3], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#c8102e', 'line-width': width } })
   m.addLayer({ id: 'sel-4', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 4], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#1e2124', 'line-width': width } })
-  m.addLayer({ id: 'sel-4-strike', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 4], layout: { 'line-cap': 'butt' }, paint: { 'line-color': '#f4f1e8', 'line-width': 2, 'line-dasharray': [2, 2] } })
+  m.addLayer({ id: 'sel-4-strike', type: 'line', source: 'spans', filter: ['==', ['get', 'risk'], 4], layout: { 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [2, 2] } })
   m.addLayer({
     id: 'stops',
     type: 'circle',
     source: 'stops',
     minzoom: 5,
-    paint: { 'circle-radius': 4, 'circle-color': '#f4f1e8', 'circle-stroke-color': '#1e2124', 'circle-stroke-width': 2 },
+    paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': '#5f6368', 'circle-stroke-width': 1.5 },
   })
   m.addLayer({
     id: 'rests',
     type: 'circle',
     source: 'rests',
-    paint: { 'circle-radius': 6, 'circle-color': '#ffc20e', 'circle-stroke-color': '#1e2124', 'circle-stroke-width': 2.5 },
+    paint: { 'circle-radius': 6, 'circle-color': '#ffc20e', 'circle-stroke-color': '#1f1f1f', 'circle-stroke-width': 2 },
   })
   m.addLayer({
     id: 'checkpoints',
     type: 'circle',
     source: 'checkpoints',
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3, 9, 6],
-      'circle-color': '#9b9688',
-      'circle-stroke-color': '#1e2124',
-      'circle-stroke-width': 1.5,
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2, 7, 3.5, 10, 6],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': '#5f6368',
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 9, 1.5],
     },
   })
 }

@@ -4,8 +4,8 @@ export const RISK_NAMES = ['Low', 'Moderate', 'High', 'Severe', 'No Travel'] as 
 
 /** Risk colours for MapLibre (it can't read CSS variables). */
 export const RISK_MAP_COLORS = {
-  day: ['#9b9688', '#e6a800', '#e07a1f', '#c8102e', '#1e2124'],
-  night: ['#6b6f73', '#ffc20e', '#ff8f2e', '#ff4d5e', '#f1ecdf'],
+  day: ['#1a73e8', '#f9ab00', '#e8710a', '#d93025', '#202124'],
+  night: ['#8ab4f8', '#fdd663', '#fcad70', '#f28b82', '#e8eaed'],
 } as const
 
 export function riskName(r: number): string {

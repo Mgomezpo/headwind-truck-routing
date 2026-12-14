@@ -99,6 +99,12 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
       }}
       noValidate
     >
+      <div className="examples">
+        <span>New here? Try</span>
+        <button type="button" className="example-chip" disabled={busy} onClick={() => example('live')}>
+          Denver → Salt Lake City
+        </button>
+      </div>
       <div className="fill-lines">
         <div className="pair">
           <PlaceField label="From" value={origin} onChange={setOrigin} error={err('origin')} />
@@ -171,12 +177,6 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
       <button className="btn-primary" type="submit" disabled={busy}>
         {busy ? 'Checking the weather on 3 routes…' : 'Check my routes'}
       </button>
-      <div className="examples">
-        <span>Try:</span>
-        <button type="button" className="link" disabled={busy} onClick={() => example('live')}>
-          Denver → Salt Lake City
-        </button>
-      </div>
     </form>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Plan } from '../api/types'
 import { clock } from '../lib/format'
 import type { HeatLayer } from '../map/TripMap'
@@ -8,7 +8,7 @@ const LAYERS: { id: HeatLayer; label: string }[] = [
   { id: 'risk', label: 'Risk' },
   { id: 'wind', label: 'Wind' },
   { id: 'precip', label: 'Rain + snow' },
-  { id: 'off', label: 'Off' },
+  { id: 'off', label: 'None' },
 ]
 
 const LEGEND: Record<Exclude<HeatLayer, 'off'>, string[]> = {
@@ -23,12 +23,10 @@ interface Props {
   onFrame: (k: number) => void
   playing: boolean
   onPlaying: (p: boolean) => void
-  layer: HeatLayer
-  onLayer: (l: HeatLayer) => void
 }
 
-/** 0-48 h forecast scrubber. Play runs at about 5 frames a second. */
-export function TimeSlider({ plan, frame, onFrame, playing, onPlaying, layer, onLayer }: Props) {
+/** The forecast as a single row: play, drag, and the hour it shows. */
+export function TimeSlider({ plan, frame, onFrame, playing, onPlaying }: Props) {
   const last = plan.heatmap.frames.length - 1
   const frameRef = useRef(frame)
   frameRef.current = frame
@@ -47,68 +45,96 @@ export function TimeSlider({ plan, frame, onFrame, playing, onPlaying, layer, on
     return () => window.clearInterval(id)
   }, [playing, last, onFrame, onPlaying])
 
-  // Label hours from the driver's own departure, not from the forecast's top of the hour.
+  // Hours count from the driver's own departure.
   const t = new Date(new Date(plan.request.departure).getTime() + frame * 3_600_000)
   return (
     <div className="scrubber">
-      <div className="scrubber-row">
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={playing ? 'Pause forecast' : 'Play forecast'}
-          onClick={() => {
-            if (!playing && frame >= last) onFrame(0)
-            onPlaying(!playing)
+      <button
+        type="button"
+        className="scrubber-play"
+        aria-label={playing ? 'Pause the forecast' : 'Play the forecast'}
+        onClick={() => {
+          if (!playing && frame >= last) onFrame(0)
+          onPlaying(!playing)
+        }}
+      >
+        <Icon name={playing ? 'pause' : 'play'} size={18} />
+      </button>
+      <label className="scrubber-track">
+        <span className="sr-only">Forecast hour</span>
+        <input
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={frame}
+          onChange={(e) => {
+            onPlaying(false)
+            onFrame(Number(e.target.value))
           }}
-        >
-          <Icon name={playing ? 'pause' : 'play'} size={20} />
-        </button>
-        <label className="scrubber-track">
-          <span className="sr-only">Forecast hour</span>
-          <input
-            type="range"
-            min={0}
-            max={last}
-            step={1}
-            value={frame}
-            onChange={(e) => {
-              onPlaying(false)
-              onFrame(Number(e.target.value))
-            }}
-            aria-valuetext={`${frame} hours after departure, ${clock(t)}`}
-          />
-        </label>
-        <output className="scrubber-time">
-          <b>{frame === 0 ? 'Leave' : `+${frame} h`}</b>
-          <span>{clock(t)}</span>
-        </output>
-      </div>
-      <div className="scrubber-row is-sub">
-        <div className="seg is-small" role="radiogroup" aria-label="Map shading">
-          {LAYERS.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              role="radio"
-              aria-checked={layer === l.id}
-              className={layer === l.id ? 'is-on' : ''}
-              onClick={() => onLayer(l.id)}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
-        {layer !== 'off' && (
-          <ul className="legend" aria-label="Shading legend">
-            {LEGEND[layer].map((name, i) => (
-              <li key={name}>
-                <i className={`swatch rf-${i + 1}`} />
-                {name}
-              </li>
+          aria-valuetext={`${frame} hours after you leave, ${clock(t)}`}
+        />
+      </label>
+      <output className="scrubber-time">
+        <b>{frame === 0 ? 'Leave' : `+${frame} h`}</b> {clock(t)}
+      </output>
+    </div>
+  )
+}
+
+/** Round map button that opens the weather layer choice and its legend. */
+export function LayersButton({ layer, onLayer }: { layer: HeatLayer; onLayer: (l: HeatLayer) => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  return (
+    <div className="layers" ref={box}>
+      <button
+        type="button"
+        className="fab"
+        aria-expanded={open}
+        aria-label="Weather shown on the map"
+        title="Weather shown on the map"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="layers" size={22} />
+      </button>
+      {open && (
+        <div className="layers-card" role="dialog" aria-label="Weather on the map">
+          <p className="layers-title">Weather on the map</p>
+          <div className="layers-options" role="radiogroup" aria-label="Map shading">
+            {LAYERS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={layer === l.id}
+                className={layer === l.id ? 'is-on' : ''}
+                onClick={() => onLayer(l.id)}
+              >
+                {l.label}
+              </button>
             ))}
-          </ul>
-        )}
-      </div>
+          </div>
+          {layer !== 'off' && (
+            <ul className="legend" aria-label="Legend">
+              {LEGEND[layer].map((name, i) => (
+                <li key={name}>
+                  <i className={`swatch rf-${i + 1}`} />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   )
 }

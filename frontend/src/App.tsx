@@ -31,7 +31,7 @@ export default function App() {
 
   useEffect(() => {
     if (!drive) document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'day' ? '#f4f1e8' : '#121416')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'day' ? '#ffffff' : '#202124')
   }, [theme, drive])
 
   const submit = useCallback(async (next: PlanInput) => {
