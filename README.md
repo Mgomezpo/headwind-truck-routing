@@ -84,10 +84,11 @@ Each checkpoint covers half the distance to its neighbours, so miles by risk add
 - **Drive mode**, built for a phone or tablet on the dash: one screen with large type and no typing. It shows "here now", the next hazard with miles and minutes, and one action to take. New alerts sound a chime and are read aloud (speechSynthesis); one tap mutes them. The screen stays awake (Wake Lock). The theme switches to night on its own after 6 PM.
 - **Where to stop:** 1,915 public rest areas and truck parking sites from the U.S. DOT (BTS/FHWA NTAD Truck Stop Parking, public domain) are bundled, so no keyed POI API is needed. Headwind picks the last one at least 2 miles before the hazard and estimates the wait until the road ahead clears.
 - **Simulate drive** at 60×, 240× or 900×. The simulated driver follows hours of service, pulls into the recommended stop and waits out the weather.
-- **Simulated storm:** a scenario that puts a winter storm on the corridor (labelled "Simulated" everywhere), so the hazard flow can be shown when the real forecast is calm. Real data is the default.
+- **Simulated storm:** a scenario that puts a winter storm on the corridor (marked "Simulated storm" on the trip and in drive mode), so the hazard flow can be shown when the real forecast is calm. Real data is the default.
 - **Share trip:** the whole trip lives in the URL. A dispatcher can plan on a laptop and text the link to the driver, whose phone opens the same plan.
 - **Offline:** installable PWA. The last plan is saved and stays readable with no signal.
 - **Replan from here:** one tap plans again from the truck's position, with the hours already driven.
+- **Voice co-driver (optional):** a small button in the bottom-right corner opens a voice pill. It calls an OpenAI Realtime voice that keeps the driver company: it asks about their day, family and plans, checks in after a quiet stretch, and reads every new route alert out loud. It only repeats weather and stops the app gave it. The server keeps the API key and hands the browser a secret that expires in 10 minutes; audio goes straight from the browser to OpenAI over WebRTC. Each visitor gets at most 6 calls an hour. Without `OPENAI_API_KEY` the button says the co-driver is off and the device voice reads alerts as before.
 
 ## Limits
 
@@ -103,4 +104,4 @@ Routing: [TomTom Routing API](https://developer.tomtom.com/routing-api/documenta
 
 ## Deploy
 
-One Vercel project serves the static frontend and the Django API as a Python function (`api/index.py`, routed by `vercel.json`). Same origin, so no CORS. Set `DJANGO_SECRET_KEY` and, optionally, `TOMTOM_API_KEY`.
+One Vercel project serves the static frontend and the Django API as a Python function (`api/index.py`, routed by `vercel.json`). Same origin, so no CORS. Set `DJANGO_SECRET_KEY` and, optionally, `TOMTOM_API_KEY` and `OPENAI_API_KEY` (see `.env.example`). No key is stored in the repo.

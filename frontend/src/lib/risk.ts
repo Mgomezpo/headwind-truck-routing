@@ -17,7 +17,7 @@ export function driverWords(cp: Checkpoint): string {
   const w = cp.weather
   if (cp.driver === 'wind') {
     const gust = w.gust_mph > w.wind_mph + 5 ? `, gusts ${Math.round(w.gust_mph)}` : ''
-    return `Wind ${Math.round(w.wind_mph)} mph${gust}${cp.load_adjusted ? ' (raised for load)' : ''}`
+    return `Wind ${Math.round(w.wind_mph)} mph${gust}${cp.load_adjusted ? ', worse with this load' : ''}`
   }
   if (cp.driver === 'snow') return `Snow ${w.snow_in_hr.toFixed(1)} in/hr`
   return `Rain ${w.rain_in_hr.toFixed(2)} in/hr`

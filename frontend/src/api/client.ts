@@ -40,6 +40,28 @@ export function fetchPlan(input: PlanInput, signal?: AbortSignal): Promise<Plan>
   return request('plan', { method: 'POST', body: JSON.stringify(input), signal })
 }
 
+/** Plain-words trip facts the co-driver may repeat. */
+export interface CopilotContext {
+  origin: string
+  destination: string
+  route: string
+  miles_left?: number | null
+  risk_now?: string
+  coming_up?: string
+  do_this?: string
+  drive_left?: string
+}
+
+export interface CopilotSecret {
+  value: string
+  expires_at: number | null
+  model: string
+}
+
+export function fetchCopilotSecret(ctx: CopilotContext, signal?: AbortSignal): Promise<CopilotSecret> {
+  return request('copilot/session', { method: 'POST', body: JSON.stringify(ctx), signal })
+}
+
 export interface DriveQuery {
   route: RouteResult
   windowStart: string

@@ -15,7 +15,7 @@ export function Verdict({ plan, onLeaveLater }: { plan: Plan; onLeaveLater: (iso
   const [, , high, severe, noTravel] = rec.summary.miles_by_risk
   const rough = severe + noTravel > 0
 
-  let stamp: string
+  let stamp: string | null = null
   let title: string
   let body: string
   let tone: 'go' | 'wait' | 'hold'
@@ -24,8 +24,7 @@ export function Verdict({ plan, onLeaveLater }: { plan: Plan; onLeaveLater: (iso
     // Waiting beats every route that leaves on time: lead with the wait.
     const later = plan.routes[advice.route]
     tone = 'wait'
-    stamp = `WAIT ${duration(advice.shift_h).toUpperCase()}`
-    title = go ? `Wait, then roll` : "Don't roll yet"
+    title = `Wait ${duration(advice.shift_h)}, then roll`
     body = `Leave ${clock(advice.leave_at)} on Route ${routeLetter(later)} (${routeRoads(later)}). ${advice.reason}`
     if (go)
       alt = `Leaving now, Route ${routeLetter(rec)} is the safest, with ${Math.round(severe)} Severe mi.`
@@ -42,10 +41,12 @@ export function Verdict({ plan, onLeaveLater }: { plan: Plan; onLeaveLater: (iso
   }
 
   return (
-    <section className={`verdict is-${tone}`} aria-live="polite">
-      <span className="stamp" aria-hidden>
-        {stamp}
-      </span>
+    <section className={`verdict is-${tone}${stamp ? ' has-stamp' : ''}`} aria-live="polite">
+      {stamp && (
+        <span className="stamp" aria-hidden>
+          {stamp}
+        </span>
+      )}
       <h2>{title}</h2>
       <p>{body}</p>
       {alt && <p className="verdict-alt">{alt}</p>}
@@ -54,7 +55,6 @@ export function Verdict({ plan, onLeaveLater }: { plan: Plan; onLeaveLater: (iso
           Plan for {clock(advice.leave_at)}
         </button>
       )}
-      {plan.scenario === 'demo-storm' && <p className="sim-flag">Simulated storm. Not real weather.</p>}
     </section>
   )
 }

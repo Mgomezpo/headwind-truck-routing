@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import type { DriveStatus, Plan, PlanInput, Risk, RouteResult } from '../api/types'
+import { CopilotDock } from '../copilot/CopilotDock'
+import { tripFacts } from '../copilot/facts'
 import { alertVoice, stopSpeaking } from '../lib/cab'
 import { clock, duration, miles } from '../lib/format'
 import { pointAt, type LonLat } from '../lib/geo'
@@ -34,6 +36,24 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
   const levels = useMemo(() => liveLevels(route, s), [route, s])
   const hosLeft = Math.max(0, 11 - d.hours.today)
   const breakIn = Math.max(0, 8 - d.hours.sinceBreak)
+  const storm = plan.scenario === 'demo-storm'
+
+  // What the co-driver may say about the trip, kept current as the truck moves.
+  useEffect(() => {
+    const h = s?.hazard
+    tripFacts.current = {
+      origin: plan.request.origin.label,
+      destination: plan.request.destination.label,
+      route: `Route ${routeLetter(route)}, ${routeRoads(route)}${storm ? ' (a simulated storm for the demo)' : ''}`,
+      miles_left: s?.miles_left ?? null,
+      risk_now: riskName((s?.risk_now ?? 0) as Risk),
+      coming_up: h
+        ? `${h.what} in ${Math.round(h.miles_away)} miles, around ${clock(h.eta, false)}.`
+        : 'Clear road for the next 3 hours.',
+      do_this: s?.action.text ?? '',
+      drive_left: duration(hosLeft),
+    }
+  }, [s, plan, route, storm, hosLeft])
 
   function replanHere() {
     const at = pointAt(route.geometry as LonLat[], d.cum, d.mile).point
@@ -61,12 +81,17 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
         </div>
         <time className="drive-clock" dateTime={d.now.toISOString()}>
           {clock(d.now, false)}
-          {source === 'simulated' && <small>SIM</small>}
+          {(source === 'simulated' || storm) && (
+            <small title={storm ? 'Simulated drive through a simulated storm, not real weather' : 'Simulated drive'}>
+              {storm ? 'Sim storm' : 'Sim'}
+            </small>
+          )}
         </time>
         <button
           type="button"
           className="icon-btn"
           aria-pressed={d.muted}
+          title={noEnglishVoice() ? 'This device has no English voice: alerts chime and show on screen.' : undefined}
           aria-label={d.muted ? 'Turn voice alerts on' : 'Mute voice alerts'}
           onClick={() => {
             if (!d.muted) stopSpeaking()
@@ -82,11 +107,20 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
           onClick={() => onThemePref(themePref === 'auto' ? (theme === 'day' ? 'night' : 'day') : 'auto')}
         >
           <Icon name={theme === 'day' ? 'sun' : 'moon'} />
-          {themePref === 'auto' && <small className="auto-tag">A</small>}
         </button>
       </header>
 
-      {plan.scenario === 'demo-storm' && <p className="sim-flag is-bar">Simulated storm. Not real weather.</p>}
+      {d.banner && (
+        <div className={`alert-banner is-${d.banner.level}`} role="alert">
+          <div>
+            <b>{d.banner.title}</b>
+            <p>{d.banner.detail}</p>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Dismiss alert" onClick={d.dismissBanner}>
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
 
       <div className="drive-body">
         <section className="drive-panel">
@@ -100,10 +134,7 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
               </p>
             </section>
           ) : (
-            <>
-              <NextCard status={s} />
-              <DoPlate status={s} mile={d.mile} resting={d.restingUntil} canRest onRest={d.takeRest} />
-            </>
+            <DoPlate status={s} mile={d.mile} resting={d.restingUntil} canRest onRest={d.takeRest} />
           )}
 
           <MileRail route={route} levels={levels} mile={d.mile} status={s} />
@@ -126,11 +157,6 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
           {d.offRoute && (
             <p className="callout is-warn" role="status">
               You are more than a mile off the planned route.
-            </p>
-          )}
-          {!d.muted && noEnglishVoice() && (
-            <p className="callout" role="status">
-              This device has no English voice, so alerts chime and show on screen without speech.
             </p>
           )}
           {d.gpsError && (
@@ -184,18 +210,7 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
           />
         </section>
       </div>
-
-      {d.banner && (
-        <div className={`alert-banner is-${d.banner.level}`} role="alert">
-          <div>
-            <b>{d.banner.title}</b>
-            <p>{d.banner.detail}</p>
-          </div>
-          <button type="button" className="icon-btn" aria-label="Dismiss alert" onClick={d.dismissBanner}>
-            <Icon name="close" />
-          </button>
-        </div>
-      )}
+      <CopilotDock />
     </div>
   )
 }
@@ -206,45 +221,43 @@ function NowStrip({ status, mile, route }: { status: DriveStatus | null; mile: n
     <div className="now-strip">
       <span className={`now-risk rt-${r}`}>
         <i className={`swatch is-big rf-${r}`} />
-        <span>
-          <small>Here now</small>
-          <b>{riskName(r)}</b>
-        </span>
+        <b>{riskName(r)} here</b>
       </span>
-      <span className="now-mile">
-        <small>Mile</small>
-        <b>
-          {Math.round(mile)}
-          <span> / {Math.round(route.distance_mi)}</span>
-        </b>
-      </span>
+      <b className="now-mile">
+        Mile {Math.round(mile)}
+        <span> of {Math.round(route.distance_mi)}</span>
+      </b>
     </div>
   )
 }
 
-function NextCard({ status }: { status: DriveStatus | null }) {
-  const h = status?.hazard
-  if (!status) return <section className="next is-loading">Reading the road ahead…</section>
-  if (!h)
-    return (
-      <section className="next is-clear">
-        <small>Next 3 hours</small>
-        <h2>Clear road</h2>
-        <p>No High, Severe or No Travel weather on your route in the next 3 hours.</p>
-      </section>
-    )
+/** The hazard ahead in one line, under the action it calls for. */
+function HazardLine({ status }: { status: DriveStatus }) {
+  const h = status.hazard
+  if (!h) return <p className="plate-line">Clear road for the next 3 hours.</p>
   return (
-    <section className={`next is-risk-${h.risk}`}>
-      <small>Coming up</small>
-      <h2>
-        <span className={`rt-${h.risk}`}>{h.what}</span> in {Math.round(h.miles_away)} mi
-      </h2>
-      <p>
-        About {duration(h.minutes_away / 60)}, at {clock(h.eta, false)}. Miles {Math.round(h.start_mile)} to{' '}
-        {Math.round(h.end_mile)}.
-      </p>
-    </section>
+    <p className="plate-line">
+      <span className={`plate-risk rt-${h.risk}`}>{h.what}</span> in {Math.round(h.miles_away)} mi, at{' '}
+      {clock(h.eta, false)}.
+    </p>
   )
+}
+
+/** The server's advice minus whatever the headline already says. */
+function detail(text: string, title: string): string {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
+  return text
+    .split(/(?<=\.)\s+/)
+    .map((sentence) => {
+      if (norm(sentence) === norm(title)) return ''
+      if (norm(sentence).startsWith(norm(title))) {
+        const rest = sentence.slice(title.length).replace(/^[,\s]+/, '')
+        return rest.charAt(0).toUpperCase() + rest.slice(1)
+      }
+      return sentence
+    })
+    .filter(Boolean)
+    .join(' ')
 }
 
 function DoPlate({
@@ -263,13 +276,17 @@ function DoPlate({
   if (resting)
     return (
       <section className="plate is-rest">
-        <small>Parked</small>
         <h2>Resting until {clock(resting, false)}</h2>
-        <p>The clock keeps running in the simulation. Headwind wakes you if the road ahead changes.</p>
+        <p>Headwind will tell you if the road ahead changes.</p>
       </section>
     )
   const a = status?.action
-  if (!a) return null
+  if (!status || !a)
+    return (
+      <section className="plate is-loading" role="status">
+        <p>Reading the road ahead…</p>
+      </section>
+    )
   const title =
     a.kind === 'stop'
       ? a.stop
@@ -284,9 +301,9 @@ function DoPlate({
           : 'Keep rolling'
   return (
     <section className={`plate is-${a.kind}`}>
-      <small>Do this</small>
       <h2>{title}</h2>
-      <p>{a.text}</p>
+      <HazardLine status={status} />
+      {detail(a.text, title) && <p>{detail(a.text, title)}</p>}
       {canRest && a.wait_h && (a.kind === 'rest' || (a.kind === 'stop' && a.stop && a.stop.mile - mile <= 3)) ? (
         <button type="button" className="btn-plate" onClick={() => onRest(a.wait_h!)}>
           <Icon name="bed" size={20} /> I'm parked · wait {duration(a.wait_h)}
@@ -317,16 +334,9 @@ function MileRail({
           <i key={i} className={`rf-${sp.risk}`} style={{ flexGrow: sp.to - sp.from }} />
         ))}
         <span className="rail-done" style={{ width: pct(mile) }} />
-        {route.checkpoints.map((c, i) => (
-          <b key={i} className="rail-detent" style={{ left: pct(c.mile) }} />
-        ))}
         {stop && <span className="rail-stop" style={{ left: pct(stop.mile) }} title={stop.name} />}
         <span className="rail-truck" style={{ left: pct(mile) }} />
       </div>
-      <figcaption>
-        <span>{route.checkpoints[0] ? 'Start' : ''}</span>
-        <span>{Math.round(total)} mi</span>
-      </figcaption>
     </figure>
   )
 }

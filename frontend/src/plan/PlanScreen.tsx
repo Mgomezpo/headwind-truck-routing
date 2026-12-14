@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Plan, PlanInput } from '../api/types'
+import { CopilotDock } from '../copilot/CopilotDock'
+import { tripFacts } from '../copilot/facts'
 import { clock, lb, shortPlace } from '../lib/format'
+import { routeLetter, routeRoads } from '../lib/trip'
 import { TripMap, type HeatLayer, type Theme } from '../map/TripMap'
 import { Icon } from '../ui/Icon'
 import { PlanForm } from './PlanForm'
@@ -26,29 +29,47 @@ interface Props {
 
 export function PlanScreen(p: Props) {
   const { plan } = p
+  const [open, setOpen] = useState(true)
   const [editing, setEditing] = useState(false)
   const [frame, setFrame] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [heat, setHeat] = useState<HeatLayer>('risk')
   const [lastPlan, setLastPlan] = useState<Plan | null>(null)
 
-  // New plan: rewind the scrubber and fold the form away.
+  // New plan: rewind the scrubber, fold the form away, show the answer.
   if (plan !== lastPlan) {
     setLastPlan(plan)
     setFrame(0)
     setPlaying(false)
     setEditing(false)
+    setOpen(true)
   }
 
+  useEffect(() => {
+    if (!plan) return
+    const rec = plan.routes[plan.recommendation.route]
+    tripFacts.current = {
+      origin: plan.request.origin.label,
+      destination: plan.request.destination.label,
+      route: `Route ${routeLetter(rec)}, ${routeRoads(rec)}${plan.scenario === 'demo-storm' ? ' (a simulated storm for the demo)' : ''}`,
+      miles_left: rec.distance_mi,
+      do_this: plan.departure_advice?.reason ?? plan.recommendation.reason,
+    }
+  }, [plan])
+
   const showForm = !plan || editing
+  const advice = plan?.departure_advice ?? null
+  const storm = plan?.scenario === 'demo-storm'
   return (
-    <div className="plan-layout">
-      <aside className="sheet" aria-label="Trip">
+    <div className={`plan-layout${open ? '' : ' is-collapsed'}`}>
+      <aside className="sheet" id="trip-sheet" aria-label="Trip" inert={!open}>
         <header className="brand">
           <h1>Headwind</h1>
-          <span className="brand-tag">Weather-aware truck routing</span>
           <button type="button" className="icon-btn" onClick={p.onToggleTheme} aria-label={`Switch to ${p.theme === 'day' ? 'night' : 'day'} colors`}>
             <Icon name={p.theme === 'day' ? 'moon' : 'sun'} size={20} />
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Hide the trip panel" aria-controls="trip-sheet" aria-expanded>
+            <Icon name="menu" size={20} />
           </button>
         </header>
 
@@ -65,7 +86,8 @@ export function PlanScreen(p: Props) {
                 {shortPlace(plan.request.origin.label)} → {shortPlace(plan.request.destination.label)}
               </b>
               <span>
-                {clock(plan.request.departure)} · {lb(plan.request.load_lb)} · every {plan.request.interval_mi} mi
+                {clock(plan.request.departure)} · {lb(plan.request.load_lb)}
+                {storm && <em className="chip">Simulated storm</em>}
               </span>
             </span>
             <span className="trip-edit">Edit</span>
@@ -85,11 +107,12 @@ export function PlanScreen(p: Props) {
             <Verdict plan={plan} onLeaveLater={(iso) => p.input && p.onSubmit({ ...p.input, departure: iso })} />
 
             <section className="tickets" aria-label="Route options">
+              {advice && <h3 className="tickets-note">If you leave at {clock(plan.request.departure)}</h3>}
               {plan.ranking.map((i) => (
                 <RouteTicket
                   key={plan.routes[i].id}
                   route={plan.routes[i]}
-                  recommended={i === plan.recommendation.route}
+                  stamp={i === plan.recommendation.route ? (advice ? 'Safest now' : 'Recommended') : null}
                   selected={i === p.selected}
                   onSelect={() => p.onSelect(i)}
                 />
@@ -97,20 +120,18 @@ export function PlanScreen(p: Props) {
             </section>
 
             <div className="sheet-actions">
-              <button type="button" className="btn-primary" onClick={() => p.onDrive('simulated')}>
+              <button type="button" className={advice ? 'btn-secondary' : 'btn-primary'} onClick={() => p.onDrive('simulated')}>
                 <Icon name="truck" size={22} /> Simulate this drive
               </button>
-              <button type="button" className="btn-secondary" onClick={() => p.onDrive('gps')}>
-                <Icon name="locate" size={20} /> Drive with GPS
-              </button>
-              <button type="button" className="btn-secondary" onClick={p.onShare}>
-                <Icon name="share" size={20} /> Share trip
-              </button>
+              <div className="sheet-actions-row">
+                <button type="button" className="btn-secondary" onClick={() => p.onDrive('gps')}>
+                  <Icon name="locate" size={20} /> Drive with GPS
+                </button>
+                <button type="button" className="btn-secondary" onClick={p.onShare}>
+                  <Icon name="share" size={20} /> Share
+                </button>
+              </div>
             </div>
-            <p className="fine">
-              Routes: {plan.provider === 'tomtom' ? 'TomTom truck routing' : 'OpenStreetMap (OSRM), truck speed capped at 65 mph'}.
-              Weather: Open-Meteo hourly forecast. Rests follow the 8-hour break and 11-hour driving limits.
-            </p>
           </>
         )}
       </aside>
@@ -123,19 +144,26 @@ export function PlanScreen(p: Props) {
           frame={frame}
           heat={heat}
           theme={p.theme}
-          padding={{ top: 40, left: 40, right: 64, bottom: 150 }}
+          padding={{ top: 140, left: 40, right: 64, bottom: 40 }}
         />
-        {plan && (
-          <TimeSlider
-            plan={plan}
-            frame={frame}
-            onFrame={setFrame}
-            playing={playing}
-            onPlaying={setPlaying}
-            layer={heat}
-            onLayer={setHeat}
-          />
-        )}
+        <div className="stage-top">
+          {!open && (
+            <button type="button" className="icon-btn map-menu" onClick={() => setOpen(true)} aria-label="Show the trip panel" aria-controls="trip-sheet" aria-expanded={false}>
+              <Icon name="menu" size={22} />
+            </button>
+          )}
+          {plan && (
+            <TimeSlider
+              plan={plan}
+              frame={frame}
+              onFrame={setFrame}
+              playing={playing}
+              onPlaying={setPlaying}
+              layer={heat}
+              onLayer={setHeat}
+            />
+          )}
+        </div>
         {!plan && !p.busy && (
           <div className="stage-empty">
             <p>Enter a trip to see three routes, the weather you will meet on each, and where it turns bad.</p>
@@ -143,10 +171,11 @@ export function PlanScreen(p: Props) {
         )}
         {p.busy && (
           <div className="stage-busy" role="status">
-            <span className="spinner" aria-hidden /> Sampling the weather along three routes…
+            <span className="spinner" aria-hidden /> Checking the weather along three routes…
           </div>
         )}
       </main>
+      <CopilotDock />
     </div>
   )
 }

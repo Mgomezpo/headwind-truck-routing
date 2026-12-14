@@ -53,6 +53,19 @@ class DriveStopSerializer(serializers.Serializer):
     lat = serializers.FloatField()
 
 
+class CopilotSerializer(serializers.Serializer):
+    """Plain words about the trip, so the co-driver never invents weather."""
+
+    origin = serializers.CharField(max_length=120)
+    destination = serializers.CharField(max_length=120)
+    route = serializers.CharField(max_length=160)
+    miles_left = serializers.FloatField(min_value=0, max_value=6000, required=False, allow_null=True)
+    risk_now = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    coming_up = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    do_this = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    drive_left = serializers.CharField(max_length=40, required=False, allow_blank=True)
+
+
 class DriveStatusSerializer(serializers.Serializer):
     checkpoints = DriveCheckpointSerializer(many=True, min_length=2, max_length=1200)
     stops = DriveStopSerializer(many=True, required=False, default=list, max_length=2000)

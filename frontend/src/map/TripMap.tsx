@@ -75,12 +75,18 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
       style: STYLE[latest.current.theme],
       center: [-98.5, 39.5],
       zoom: 3.4,
-      attributionControl: { compact: true },
+      attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
     })
     m.touchZoomRotate.disableRotation()
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    // The forecast scrubber owns the top edge and the co-driver the bottom-right
+    // corner, so credits sit bottom-left and zoom sits above the co-driver.
+    m.addControl(new maplibregl.AttributionControl({
+        compact: true,
+        customAttribution: 'Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>',
+      }), 'bottom-left')
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.on('style.load', () => {
       addLayers(m)
       ready.current = true
@@ -232,7 +238,8 @@ export function TripMap({ plan, selected, onSelect, frame, heat, theme, liveMile
     const t = frameTime(p, k)
     p.routes.forEach((r: RouteResult, i) => {
       const mile = mileAtTime(r, t)
-      if (mile === null) return
+      // At the start every truck sits on the origin pin; show them once they move.
+      if (mile === null || mile < 1) return
       const at = pointAt(geo[i].coords, geo[i].cum, mile)
       const el = truckEl(routeLetter(r), i === s, 0)
       el.addEventListener('click', () => latest.current.onSelect?.(i))

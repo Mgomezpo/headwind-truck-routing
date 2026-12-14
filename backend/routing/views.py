@@ -6,14 +6,14 @@ from rest_framework import status as http
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from . import drive
+from . import copilot, drive
 from .planner import TripRequest, plan_trip
 from .providers import geocode
 from .providers.http import UpstreamError
 from .providers.weather import OpenMeteo, choose_step, snap
 from .risk import assess
 from .routes import provider_name
-from .serializers import DriveStatusSerializer, PlanSerializer
+from .serializers import CopilotSerializer, DriveStatusSerializer, PlanSerializer
 
 log = logging.getLogger("routing")
 
@@ -84,6 +84,27 @@ def drive_status(request):
     body = asdict(result)
     body["refreshed"] = d["refresh"]
     return Response(body)
+
+
+@api_view(["POST"])
+def copilot_session(request):
+    if not copilot.configured():
+        return Response(
+            {"error": "The voice co-driver is off on this server (no OpenAI key).", "configured": False},
+            status=http.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    s = CopilotSerializer(data=request.data)
+    s.is_valid(raise_exception=True)
+    visitor = request.META.get("HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR", "")).split(",")[0].strip()
+    if not copilot.allow(visitor):
+        return Response(
+            {"error": "The co-driver has talked a lot this hour. Try again later."},
+            status=http.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    try:
+        return Response(copilot.create_session(copilot.RouteContext(**s.validated_data)))
+    except UpstreamError as exc:
+        return _upstream(exc)
 
 
 def _fresh_trip(d: dict, planned: drive.Trip) -> drive.Trip:

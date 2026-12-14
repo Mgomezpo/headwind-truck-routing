@@ -36,8 +36,17 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   })
 }
 
+// While the co-driver is on a call, alerts go to her instead of the device voice.
+let speaker: ((text: string) => boolean) | null = null
+
+export function setSpeaker(fn: ((text: string) => boolean) | null): void {
+  speaker = fn
+}
+
 export function speak(text: string): void {
-  if (!('speechSynthesis' in window) || !text) return
+  if (!text) return
+  if (speaker?.(text)) return
+  if (!('speechSynthesis' in window)) return
   const voice = alertVoice()
   // With no English voice, a Spanish or French voice reading English is worse
   // than silence: the chime and the banner carry the alert instead.

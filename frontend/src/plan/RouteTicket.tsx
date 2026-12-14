@@ -5,20 +5,25 @@ import { routeLetter, routeRoads } from '../lib/trip'
 
 interface Props {
   route: RouteResult
-  recommended: boolean
+  stamp: string | null
   selected: boolean
   onSelect: () => void
 }
 
-/** A route printed like a weigh ticket: risk miles listed like axle weights. */
-export function RouteTicket({ route, recommended, selected, onSelect }: Props) {
-  const [low, mod, high, severe, noTravel] = route.summary.miles_by_risk
+const NAMES = ['Low', 'Moderate', 'High', 'Severe', 'No Travel']
+
+/** A route printed like a weigh ticket. The open one shows its details. */
+export function RouteTicket({ route, stamp, selected, onSelect }: Props) {
   const worst = route.checkpoints[route.summary.worst_checkpoint]
   const total = route.distance_mi || 1
+  // Only the miles that matter, worst first.
+  const rough = [4, 3, 2, 1]
+    .map((r) => ({ r, mi: Math.round(route.summary.miles_by_risk[r]) }))
+    .filter((x) => x.mi > 0)
   return (
     <button
       type="button"
-      className={`ticket${selected ? ' is-selected' : ''}${recommended ? ' is-recommended' : ''}`}
+      className={`ticket${selected ? ' is-selected' : ''}${stamp ? ' is-recommended' : ''}`}
       aria-pressed={selected}
       onClick={onSelect}
     >
@@ -28,7 +33,7 @@ export function RouteTicket({ route, recommended, selected, onSelect }: Props) {
         </span>
         <span className="ticket-time">{duration(route.travel_h)}</span>
       </span>
-      {recommended && <span className="ticket-stamp">Recommended</span>}
+      {stamp && <span className="ticket-stamp">{stamp}</span>}
 
       <span className="rail" aria-hidden>
         {riskSpans(route).map((s, i) => (
@@ -39,36 +44,30 @@ export function RouteTicket({ route, recommended, selected, onSelect }: Props) {
         ))}
       </span>
 
-      <span className="ticket-rows">
-        <Row label="No Travel" value={noTravel} risk={4} />
-        <Row label="Severe" value={severe} risk={3} />
-        <Row label="High" value={high} risk={2} />
-        <Row label="Moderate" value={mod} risk={1} />
-        <Row label="Low" value={low} risk={0} />
+      <span className="ticket-mix">
+        {rough.length === 0
+          ? 'Low risk the whole way'
+          : rough.map(({ r, mi }) => (
+              <span key={r} className={`rt-${r}`}>
+                <i className={`swatch rf-${r}`} /> {mi} mi {NAMES[r]}
+              </span>
+            ))}
       </span>
 
-      <span className="ticket-foot">
-        <span>
-          {miles(route.distance_mi)} · arrive {clock(route.arrival)}
-          {route.rests.length > 0 && ` · ${route.rests.length} rest${route.rests.length > 1 ? 's' : ''}`}
-        </span>
-        {worst && worst.risk > 0 && (
-          <span className={`rt-${worst.risk}`}>
-            Worst: {riskName(worst.risk)} at mile {Math.round(worst.mile)}, {clock(worst.eta)}. {driverWords(worst)}.
+      {selected && (
+        <span className="ticket-foot">
+          <span>
+            {miles(route.distance_mi)}, arrive {clock(route.arrival)}
+            {route.rests.length > 0 && `, ${route.rests.length} rest${route.rests.length > 1 ? 's' : ''}`}
           </span>
-        )}
-      </span>
+          {worst && worst.risk > 0 && (
+            <span>
+              Worst at mile {Math.round(worst.mile)}, {clock(worst.eta)}: {riskName(worst.risk).toLowerCase()},{' '}
+              {driverWords(worst).toLowerCase()}.
+            </span>
+          )}
+        </span>
+      )}
     </button>
-  )
-}
-
-function Row({ label, value, risk }: { label: string; value: number; risk: number }) {
-  return (
-    <span className={`ticket-row${value > 0 ? '' : ' is-zero'}`}>
-      <span>
-        <i className={`swatch rf-${risk}`} /> {label} mi
-      </span>
-      <b>{Math.round(value)}</b>
-    </span>
   )
 }

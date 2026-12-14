@@ -62,6 +62,10 @@ CACHES = {
 # Providers. TomTom (truck routing) is used when a key is present; otherwise
 # the app falls back to keyless OSRM with a truck speed cap.
 TOMTOM_API_KEY = os.environ.get("TOMTOM_API_KEY", "")
+# Voice co-driver. Without a key the app keeps the device's own voice.
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_REALTIME_MODEL = os.environ.get("OPENAI_REALTIME_MODEL", "gpt-realtime")
+OPENAI_REALTIME_VOICE = os.environ.get("OPENAI_REALTIME_VOICE", "marin")
 TRUCK_MAX_MPH = float(os.environ.get("TRUCK_MAX_MPH", "65"))
 HTTP_TIMEOUT_S = float(os.environ.get("HTTP_TIMEOUT_S", "20"))
 USER_AGENT = "weather-aware-truck-routing/1.0 (assessment demo)"

@@ -7,4 +7,5 @@ urlpatterns = [
     path("places", views.places),
     path("plan", views.plan),
     path("drive/status", views.drive_status),
+    path("copilot/session", views.copilot_session),
 ]

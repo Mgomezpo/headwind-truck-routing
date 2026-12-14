@@ -19,6 +19,8 @@ const PATHS = {
   replan: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7',
   warn: 'M12 3l10 18H2zM12 10v5M12 18v.01',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7',
 } as const
 
 export type IconName = keyof typeof PATHS
