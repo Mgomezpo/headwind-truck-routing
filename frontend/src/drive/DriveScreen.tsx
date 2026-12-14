@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { DriveStatus, Plan, PlanInput, Risk, RouteResult } from '../api/types'
-import { stopSpeaking } from '../lib/cab'
+import { alertVoice, stopSpeaking } from '../lib/cab'
 import { clock, duration, miles } from '../lib/format'
 import { pointAt, type LonLat } from '../lib/geo'
 import { riskName, riskSpans } from '../lib/risk'
@@ -126,6 +126,11 @@ export function DriveScreen({ plan, routeIndex, source, themePref, onThemePref, 
           {d.offRoute && (
             <p className="callout is-warn" role="status">
               You are more than a mile off the planned route.
+            </p>
+          )}
+          {!d.muted && noEnglishVoice() && (
+            <p className="callout" role="status">
+              This device has no English voice, so alerts chime and show on screen without speech.
             </p>
           )}
           {d.gpsError && (
@@ -324,6 +329,10 @@ function MileRail({
       </figcaption>
     </figure>
   )
+}
+
+function noEnglishVoice(): boolean {
+  return 'speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0 && !alertVoice()
 }
 
 /** Planned risk behind the truck, re-timed risk ahead of it. */

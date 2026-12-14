@@ -1,12 +1,53 @@
 // Browser features that make the phone behave like an in-cab device:
 // spoken alerts, a screen that stays on, and a chime.
 
+// A young American woman's voice, best first: neural/online voices sound
+// natural; the older system voices are the fallback.
+const PREFERRED = [
+  /Aria.*Natural|Jenny.*Natural|Ava.*Natural|Emma.*Natural|Michelle.*Natural/i,
+  /Google US English/i,
+  /Samantha|Allison|Ava|Susan|Joanna|Salli|Aria|Jenny|Zira/i,
+]
+const MALE = /David|Mark|Guy|Andrew|Brian|Christopher|Eric|Roger|Steffan|Alex|Daniel|Fred|Tom|Aaron|Arthur|Male/i
+
+let chosen: SpeechSynthesisVoice | null | undefined
+
+/** The English voice alerts use, or null when the device has none. */
+export function alertVoice(): SpeechSynthesisVoice | null {
+  if (!('speechSynthesis' in window)) return null
+  if (chosen !== undefined) return chosen
+  const voices = window.speechSynthesis.getVoices()
+  if (!voices.length) return null // not loaded yet; try again next time
+  const us = voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === 'en-us')
+  const en = voices.filter((v) => v.lang.toLowerCase().startsWith('en'))
+  chosen =
+    PREFERRED.map((re) => us.find((v) => re.test(v.name))).find(Boolean) ??
+    us.find((v) => !MALE.test(v.name)) ??
+    en.find((v) => !MALE.test(v.name)) ??
+    en[0] ??
+    null
+  return chosen
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+    chosen = undefined
+    alertVoice()
+  })
+}
+
 export function speak(text: string): void {
-  if (!('speechSynthesis' in window)) return
+  if (!('speechSynthesis' in window) || !text) return
+  const voice = alertVoice()
+  // With no English voice, a Spanish or French voice reading English is worse
+  // than silence: the chime and the banner carry the alert instead.
+  if (!voice) return
   window.speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'en-US'
-  u.rate = 1
+  u.voice = voice
+  u.lang = voice.lang
+  u.rate = 1.02
+  u.pitch = 1.1
   window.speechSynthesis.speak(u)
 }
 
