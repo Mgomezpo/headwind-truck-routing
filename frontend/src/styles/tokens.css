@@ -1,0 +1,105 @@
+/* Headwind: the scale ticket.
+   Day = thermal paper and carbon ink. Night = carbon ticket, paper ink.
+   Risk is carried by colour AND line form, so it reads in glare and in
+   greyscale: Low hairline, Moderate solid yellow, High hatched orange,
+   Severe solid red, No Travel black with a strike. */
+
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-condensed-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; font-display: swap; src: url("/fonts/barlow-condensed-800-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("/fonts/barlow-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("/fonts/barlow-700-latin.woff2") format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 400; font-display: swap; src: url("/fonts/courier-prime-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; font-display: swap; src: url("/fonts/courier-prime-700-latin.woff2") format("woff2"); }
+
+:root {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-ticket: "Courier Prime", ui-monospace, monospace;
+
+  /* Paper and ink (day). */
+  --paper: #f4f1e8;
+  --paper-2: #fbf9f2;
+  --paper-3: #e8e3d3;
+  --ink: #1e2124;
+  --ink-2: #4a4e52;
+  --ink-3: #6b6f73;
+  --rule: #1e2124;
+  --plate: #1e2124;
+  --plate-ink: #f4f1e8;
+  --plate-ink-2: #d9d4c4;
+  --map-bg: #dcd8cc;
+
+  /* Scale yellow: the one accent. */
+  --yellow: #ffc20e;
+  --yellow-ink: #1e2124;
+
+  /* Risk, day. */
+  --risk-0: #e8e3d3;
+  --risk-1: #ffc20e;
+  --risk-2: #e07a1f;
+  --risk-3: #c8102e;
+  --risk-4: #1e2124;
+  --risk-4-mark: #f4f1e8;
+  --risk-0-text: #4a4e52;
+  --risk-1-text: #6a5000;
+  --risk-2-text: #9a4b08;
+  --risk-3-text: #a30d25;
+  --risk-4-text: #1e2124;
+
+  --radius: 2px;
+  --border: 1.5px;
+  --border-strong: 3px;
+  --tap: 56px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-lift: 0 6px 18px -8px rgb(30 33 36 / 0.45);
+
+  color-scheme: light;
+}
+
+[data-theme="night"] {
+  --paper: #121416;
+  --paper-2: #1b1e21;
+  --paper-3: #2a2e32;
+  --ink: #f1ecdf;
+  --ink-2: #c9c3b4;
+  --ink-3: #9d988b;
+  --rule: #f1ecdf;
+  --plate: #f1ecdf;
+  --plate-ink: #121416;
+  --plate-ink-2: #3a3e42;
+  --map-bg: #1b1e21;
+
+  --risk-0: #2f3337;
+  --risk-1: #ffc20e;
+  --risk-2: #ff8f2e;
+  --risk-3: #ff4d5e;
+  --risk-4: #f1ecdf;
+  --risk-4-mark: #121416;
+  --risk-0-text: #c9c3b4;
+  --risk-1-text: #ffd35c;
+  --risk-2-text: #ffab66;
+  --risk-3-text: #ff7d8a;
+  --risk-4-text: #f1ecdf;
+  --shadow-lift: 0 6px 18px -8px rgb(0 0 0 / 0.8);
+
+  color-scheme: dark;
+}
+
+/* Fills that carry the line form, for rails and swatches. */
+.rf-0 { background: var(--risk-0); }
+.rf-1 { background: var(--risk-1); }
+.rf-2 { background: repeating-linear-gradient(90deg, var(--risk-2) 0 6px, transparent 6px 8px), var(--paper); }
+.rf-3 { background: var(--risk-3); }
+.rf-4 { background: repeating-linear-gradient(135deg, var(--risk-4) 0 5px, var(--risk-4-mark) 5px 6.5px); }
+
+.rt-0 { color: var(--risk-0-text); }
+.rt-1 { color: var(--risk-1-text); }
+.rt-2 { color: var(--risk-2-text); }
+.rt-3 { color: var(--risk-3-text); }
+.rt-4 { color: var(--risk-4-text); }
