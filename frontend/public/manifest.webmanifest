@@ -1,0 +1,14 @@
+{
+  "name": "Headwind · Weather-aware truck routing",
+  "short_name": "Headwind",
+  "description": "Three routes, the weather on each at the time you pass, where to stop and when to leave.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f1e8",
+  "theme_color": "#1e2124",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

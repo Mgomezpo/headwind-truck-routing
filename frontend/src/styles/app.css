@@ -114,14 +114,14 @@ fieldset.seg label { border: var(--border) solid var(--rule); margin-right: -1.5
 .map-canvas { position: absolute; inset: 0; }
 
 .brand {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
   padding-bottom: var(--space-3);
   border-bottom: var(--border-strong) solid var(--rule);
 }
 .brand h1 { font: 800 34px/1 var(--font-display); letter-spacing: 0.01em; text-transform: uppercase; }
+.brand .icon-btn { margin-left: auto; }
 .brand-tag { font: 700 11px/1.2 var(--font-ticket); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); align-self: end; padding-bottom: 3px; }
 
 /* ---------- form: fill-in lines ---------- */
@@ -218,6 +218,7 @@ fieldset.seg label { border: var(--border) solid var(--rule); margin-right: -1.5
   text-align: center;
 }
 .verdict.is-hold .stamp { border-color: var(--risk-3); color: var(--risk-3); }
+[data-theme="night"] .verdict, [data-theme="night"] .plate { border: var(--border-strong) solid var(--yellow); }
 [data-theme="night"] .verdict.is-hold .stamp { border-color: #c8102e; color: #c8102e; }
 .verdict-action {
   margin-top: 14px;

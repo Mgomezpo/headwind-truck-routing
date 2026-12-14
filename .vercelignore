@@ -1,0 +1,6 @@
+backend/.venv
+backend/**/__pycache__
+backend/routing/tests
+frontend/node_modules
+.impeccable
+*.log

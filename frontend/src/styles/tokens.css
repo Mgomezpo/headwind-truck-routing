@@ -70,9 +70,11 @@
   --ink-2: #c9c3b4;
   --ink-3: #9d988b;
   --rule: #f1ecdf;
-  --plate: #f1ecdf;
-  --plate-ink: #121416;
-  --plate-ink-2: #3a3e42;
+  /* At night the plate stays dark (a cream slab glares in a dark cab);
+     it is set apart by a yellow rule instead of by reversal. */
+  --plate: #24282c;
+  --plate-ink: #f1ecdf;
+  --plate-ink-2: #c9c3b4;
   --map-bg: #1b1e21;
 
   --risk-0: #2f3337;
