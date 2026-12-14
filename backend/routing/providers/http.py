@@ -45,7 +45,8 @@ def _request(service: str, method: str, url: str, **kwargs):
     try:
         resp = SESSION.request(method, url, **kwargs)
     except requests.RequestException as exc:
-        log.warning("%s request failed: %s", service, exc)
+        # The exception text holds the full URL, and some URLs carry an API key.
+        log.warning("%s request failed: %s", service, type(exc).__name__)
         raise UpstreamError(service, "service unreachable") from exc
     if resp.status_code >= 400:
         log.warning("%s HTTP %s: %s", service, resp.status_code, resp.text[:300])

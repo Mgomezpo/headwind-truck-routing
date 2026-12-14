@@ -9,8 +9,9 @@ from routing.providers.http import UpstreamError
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
+def _clear_cache(settings):
     cache.clear()
+    settings.TOMTOM_API_KEY = ""  # tests choose the key explicitly
 
 
 PHOTON_DENVER = {
@@ -84,3 +85,59 @@ def test_results_are_cached(monkeypatch):
     geocode.search("denver")
     geocode.search("denver")
     assert calls == ["Photon"]
+
+
+TOMTOM_DENVER = {
+    "results": [
+        {
+            "type": "Geography",
+            "position": {"lat": 39.73915, "lon": -104.98470},
+            "address": {"municipality": "Denver", "countrySubdivision": "CO", "countryCode": "US"},
+        },
+        {
+            "type": "POI",
+            "poi": {"name": "Denver Union Station"},
+            "position": {"lat": 39.75302, "lon": -104.99980},
+            "address": {"municipality": "Denver", "countrySubdivision": "CO", "countryCode": "US"},
+        },
+    ]
+}
+
+
+def test_tomtom_first_when_key_is_set(settings, monkeypatch):
+    settings.TOMTOM_API_KEY = "tt-test-not-real"
+    calls = []
+
+    def fake_get(service, url, **kwargs):
+        calls.append((service, kwargs["params"]["key"]))
+        return TOMTOM_DENVER
+
+    monkeypatch.setattr(geocode, "get_json", fake_get)
+    out = geocode.search("denver")
+    assert calls == [("TomTom", "tt-test-not-real")]
+    assert out[0] == {"label": "Denver, CO", "lon": -104.9847, "lat": 39.73915}
+    assert out[1]["label"] == "Denver Union Station, Denver, CO"
+
+
+def test_tomtom_not_called_without_key(monkeypatch):
+    calls = []
+
+    def fake_get(service, url, **kwargs):
+        calls.append(service)
+        return PHOTON_DENVER
+
+    monkeypatch.setattr(geocode, "get_json", fake_get)
+    geocode.search("denver")
+    assert calls == ["Photon"]
+
+
+def test_tomtom_failure_falls_back_to_photon(settings, monkeypatch):
+    settings.TOMTOM_API_KEY = "tt-test-not-real"
+
+    def fake_get(service, url, **kwargs):
+        if service == "TomTom":
+            raise UpstreamError("TomTom", "HTTP 403")
+        return PHOTON_DENVER
+
+    monkeypatch.setattr(geocode, "get_json", fake_get)
+    assert geocode.search("denver")[0]["label"] == "Denver, CO"

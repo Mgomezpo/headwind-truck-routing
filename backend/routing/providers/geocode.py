@@ -3,10 +3,15 @@ Results are limited to the United States, where the trucking rules apply."""
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
+from django.conf import settings
 from django.core.cache import cache
 
 from .http import UpstreamError, get_json
 
+# First choice when TOMTOM_API_KEY is set: the same provider the truck routing uses.
+TOMTOM_URL = "https://api.tomtom.com/search/2/search/{q}.json"
 URL = "https://photon.komoot.io/api/"
 # Backup for when Photon refuses or drops requests (it has done this from cloud hosts).
 # Nominatim's usage policy: identify the app and stay under one request a second;
@@ -34,11 +39,49 @@ def search(query: str, limit: int = 6) -> list[dict]:
     key = f"geo:{query.lower()}:{limit}"
     if (hit := cache.get(key)) is not None:
         return hit
-    try:
-        out = _photon(query, limit)
-    except UpstreamError:
-        out = _nominatim(query, limit)  # raises UpstreamError if both are down
+    out = None
+    if settings.TOMTOM_API_KEY:
+        try:
+            out = _tomtom(query, limit)
+        except UpstreamError:
+            out = None
+    if out is None:
+        try:
+            out = _photon(query, limit)
+        except UpstreamError:
+            out = _nominatim(query, limit)  # raises UpstreamError if both are down
     cache.set(key, out, 24 * 3600)
+    return out
+
+
+def _tomtom(query: str, limit: int) -> list[dict]:
+    data = get_json(
+        "TomTom",
+        TOMTOM_URL.format(q=quote(query)),
+        params={
+            "key": settings.TOMTOM_API_KEY,
+            "countrySet": "US",
+            "limit": limit * 2,
+            "typeahead": "true",
+            "idxSet": "Geo,PAD,POI",
+        },
+    )
+    out, seen = [], set()
+    for r in data.get("results", []):
+        a = r.get("address", {})
+        p = {
+            "name": r.get("poi", {}).get("name"),
+            "city": a.get("municipality"),
+            "state": a.get("countrySubdivision"),
+        }
+        label = _label(p)
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        pos = r["position"]
+        out.append({"label": label, "lon": round(pos["lon"], 6), "lat": round(pos["lat"], 6)})
+        if len(out) == limit:
+            break
     return out
 
 
