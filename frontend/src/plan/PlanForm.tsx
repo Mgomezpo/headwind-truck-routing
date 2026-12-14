@@ -123,13 +123,14 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
         </div>
         <label className="fill">
           <span className="fill-label">Leave</span>
-          <input type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} required />
+          <input name="leave" type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} required />
         </label>
         {err('departure') && <p className="fill-error">{err('departure')}</p>}
         <label className="fill">
           <span className="fill-label">Load</span>
           <span className="fill-unit">
             <input
+              name="load"
               inputMode="numeric"
               value={Number(load.replace(/[,\s]/g, '')) ? Number(load.replace(/[,\s]/g, '')).toLocaleString('en-US') : load}
               onChange={(e) => setLoad(e.target.value.replace(/[^\d]/g, ''))}
@@ -161,7 +162,7 @@ export function PlanForm({ initial, busy, fieldErrors, onSubmit }: Props) {
           <label className="fill">
             <span className="fill-label">Driven today</span>
             <span className="fill-unit">
-              <input inputMode="decimal" value={driven} onChange={(e) => setDriven(e.target.value.replace(/[^\d.]/g, ''))} />
+              <input name="driven_today" inputMode="decimal" value={driven} onChange={(e) => setDriven(e.target.value.replace(/[^\d.]/g, ''))} />
               <span>h</span>
             </span>
           </label>
@@ -239,6 +240,7 @@ function PlaceField({
       </label>
       <input
         id={id}
+        name={`place-${label.toLowerCase()}`}
         role="combobox"
         aria-expanded={open && items.length > 0}
         aria-controls={listId}

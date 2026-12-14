@@ -5,7 +5,7 @@ const SHELL = 'headwind-shell-v1'
 const TILES = 'headwind-tiles-v1'
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/index.html', '/favicon.svg', '/manifest.webmanifest'])))
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/index.html', '/favicon.svg', '/headwind-logo.svg', '/manifest.webmanifest'])))
   self.skipWaiting()
 })
 

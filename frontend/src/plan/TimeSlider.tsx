@@ -63,6 +63,7 @@ export function TimeSlider({ plan, frame, onFrame, playing, onPlaying }: Props) 
       <label className="scrubber-track">
         <span className="sr-only">Forecast hour</span>
         <input
+          name="forecast-hour"
           type="range"
           min={0}
           max={last}

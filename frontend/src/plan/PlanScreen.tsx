@@ -88,7 +88,9 @@ export function PlanScreen(p: Props) {
       <Sheet snap={snap} onSnap={setSnap} label="Trip" hidden={!phone && !open}>
         {!phone && (
           <header className="brand">
-            <h1>Headwind</h1>
+            <h1 className="brand-name">
+              <img src="/headwind-logo.svg" alt="Headwind" className="logo" width={82} height={30} />
+            </h1>
             {themeBtn}
             <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Hide the trip panel">
               <Icon name="menu" size={20} />
@@ -225,7 +227,7 @@ export function PlanScreen(p: Props) {
 /** The trip as a maps app shows it: start, end, and when. Tap to change it. */
 function TripCard({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
   return (
-    <button type="button" className="trip-card" onClick={onEdit} aria-label="Change the trip">
+    <button type="button" className="trip-card" onClick={onEdit} title="Change the trip">
       <span className="trip-stops">
         <span>
           <Icon name="dot" size={16} /> {shortPlace(plan.request.origin.label)}

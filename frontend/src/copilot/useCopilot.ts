@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, fetchCopilotSecret, type CopilotContext } from '../api/client'
 import { setSpeaker } from '../lib/cab'
+import { addHerDelta, addYou, closeHer, herEvent, moodFor, type Caption, type Mood } from './realtime'
 
 const CALLS_URL = 'https://api.openai.com/v1/realtime/calls'
 /** Quiet this long and she asks the driver something. */
@@ -12,11 +13,18 @@ export type CopilotPhase = 'off' | 'connecting' | 'live' | 'error'
 
 export interface Copilot {
   phase: CopilotPhase
+  /** What she is doing now, while the call is live. */
+  mood: Mood
   error: string | null
   /** 0..1, her voice or the driver's, for the waveform. Read in rAF, not render. */
   level: React.RefObject<number>
+  captions: Caption[]
+  muted: boolean
   start: () => void
   stop: () => void
+  /** The driver taps a suggestion: say it to her as if spoken. */
+  ask: (text: string) => void
+  toggleMute: () => void
 }
 
 interface Call {
@@ -31,15 +39,21 @@ interface Call {
 
 export function useCopilot(context: () => CopilotContext): Copilot {
   const [phase, setPhase] = useState<CopilotPhase>('off')
+  const [mood, setMood] = useState<Mood>('listening')
   const [error, setError] = useState<string | null>(null)
+  const [captions, setCaptions] = useState<Caption[]>([])
+  const [muted, setMuted] = useState(false)
   const level = useRef(0)
   const call = useRef<Call | null>(null)
+  const dcRef = useRef<RTCDataChannel | null>(null)
+  const nextId = useRef(1)
   const contextRef = useRef(context)
   contextRef.current = context
 
   const hangUp = useCallback(() => {
     const c = call.current
     call.current = null
+    dcRef.current = null
     setSpeaker(null)
     if (!c) return
     cancelAnimationFrame(c.raf)
@@ -55,12 +69,42 @@ export function useCopilot(context: () => CopilotContext): Copilot {
   const stop = useCallback(() => {
     hangUp()
     setError(null)
+    setCaptions([])
+    setMuted(false)
+    setMood('listening')
     setPhase('off')
   }, [hangUp])
+
+  const sendText = useCallback((text: string) => {
+    const dc = dcRef.current
+    if (!dc || dc.readyState !== 'open') return false
+    dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }))
+    dc.send(JSON.stringify({ type: 'response.create' }))
+    return true
+  }, [])
+
+  const ask = useCallback(
+    (text: string) => {
+      if (!sendText(text)) return
+      setCaptions((list) => addYou(list, nextId.current++, text))
+    },
+    [sendText],
+  )
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => {
+      const next = !m
+      call.current?.mic.getAudioTracks().forEach((t) => (t.enabled = !next))
+      return next
+    })
+  }, [])
 
   const start = useCallback(async () => {
     if (call.current) return
     setError(null)
+    setCaptions([])
+    setMood('listening')
+    setMuted(false)
     setPhase('connecting')
     let mic: MediaStream | null = null
     try {
@@ -93,21 +137,20 @@ export function useCopilot(context: () => CopilotContext): Copilot {
 
       let lastTalk = Date.now()
       const send = (tag: string, text: string) => {
-        if (dc.readyState !== 'open') return false
-        dc.send(
-          JSON.stringify({
-            type: 'conversation.item.create',
-            item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `[${tag}] ${text}` }] },
-          }),
-        )
-        dc.send(JSON.stringify({ type: 'response.create' }))
+        if (!sendText(`[${tag}] ${text}`)) return false
         lastTalk = Date.now()
         return true
       }
       dc.addEventListener('open', () => dc.send(JSON.stringify({ type: 'response.create' })))
       dc.addEventListener('message', (e) => {
-        const type = (JSON.parse(e.data as string) as { type?: string }).type
+        const event = JSON.parse(e.data as string) as { type?: string; delta?: unknown }
+        const type = event.type ?? ''
+        const next = moodFor(type)
         if (type === 'input_audio_buffer.speech_started' || type === 'response.created') lastTalk = Date.now()
+        if (next) setMood(next)
+        const her = herEvent(type, event)
+        if (her?.kind === 'delta') setCaptions((list) => addHerDelta(list, nextId.current++, her.text))
+        if (her?.kind === 'done' || type === 'response.done') setCaptions((list) => closeHer(list))
       })
       pc.addEventListener('connectionstatechange', () => {
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
@@ -137,6 +180,7 @@ export function useCopilot(context: () => CopilotContext): Copilot {
           if (Date.now() - lastTalk > CHECK_IN_MS) send('CHECK IN', 'Ask the driver one short, friendly question.')
         }, 30_000),
       }
+      dcRef.current = dc
       call.current.raf = requestAnimationFrame(tick)
       setSpeaker((text) => send('ROUTE UPDATE', text))
       setPhase('live')
@@ -153,9 +197,20 @@ export function useCopilot(context: () => CopilotContext): Copilot {
             : 'The co-driver could not connect.',
       )
     }
-  }, [hangUp])
+  }, [hangUp, sendText])
 
   useEffect(() => hangUp, [hangUp])
 
-  return { phase, error, level, start: () => void start(), stop }
+  return {
+    phase,
+    mood,
+    error,
+    level,
+    captions,
+    muted,
+    start: () => void start(),
+    stop,
+    ask,
+    toggleMute,
+  }
 }
