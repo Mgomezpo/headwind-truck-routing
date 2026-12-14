@@ -10,3 +10,7 @@ dist/
 .vercel/
 *.log
 .DS_Store
+
+# Local working notes and design-tool files (not part of the app)
+notes/
+.impeccable/
